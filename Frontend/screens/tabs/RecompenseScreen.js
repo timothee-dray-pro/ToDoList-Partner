@@ -2,9 +2,20 @@ import { Pressable, StyleSheet, View, Text, ScrollView } from 'react-native';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import Recompense from '../../components/Recompense';
 import { useTasks } from '../../context/TaskContext';
+import { useEffect } from 'react';
 
-export default function RecompenseScreen() {
-    const {taches, points, AddTask, UpdateTask, DeleteTaskById, AddPoints} = useTasks();
+// Rajoute des espaces dans mes nombres, 2000000 -> "2 000 000"
+function formatNumber(n) {
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+export default function RecompenseScreen({ navigation }) {
+    const {points, token, rewardPartenaire, havePartenaire} = useTasks();
+
+    useEffect(() => {
+        if (!token) navigation.replace("Authentification");
+      }, [token])
+
     return(
         <View>
             <View style={styles.header}>
@@ -23,16 +34,26 @@ export default function RecompenseScreen() {
                 </View>
                 
                 <View>
-                    <Text style={{color: "white", fontWeight: 800, fontSize: 30}}>{points ? points : 0}</Text>
+                    <Text style={{color: "white", fontWeight: 800, fontSize: 30}}>{points ? formatNumber(points) : 0}</Text>
                     <Text style={{color:"#a8a4d0", fontSize:15}}>points gagnés</Text>
                 </View>
             </View>
 
-            <ScrollView style={{marginTop: 30, marginLeft: 25, marginRight: 25}}>
-                <Recompense emoji="🎬" title="Soirée cinéma" points={200} />
-                <Recompense emoji="🎬" title="Soirée cinéma" points={200} />
-                <Recompense emoji="🎬" title="Soirée cinéma" points={200} />
-                <Recompense emoji="🎬" title="Soirée cinéma" points={200} />
+            <ScrollView style={{ marginTop: 30, marginHorizontal: 25 }}>
+                {havePartenaire ? (
+                    rewardPartenaire.map((r) => (
+                        <Recompense
+                            key={r._id ?? r.id}
+                            emoji={r.emoji}
+                            title={r.name}
+                            point={r.points}
+                        />
+                    ))
+                ) : (
+                    <Text style={{ textAlign: "center", marginTop: 20 }}>
+                        Pas de partenaire
+                    </Text>
+                )}
             </ScrollView>
         </View>
     );

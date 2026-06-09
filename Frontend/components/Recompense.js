@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View, Text, } from 'react-native';
+import { Pressable, StyleSheet, View, Text, Linking, Platform} from 'react-native';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
+import { useTasks } from '../context/TaskContext';
 
 const couleurs = ["#fbeaf0", "#faefda", "#eeedff", "#e1f6ef", "#e6f1fb"];
 
@@ -8,9 +9,26 @@ const getRandomInt = (max) => {
     return Math.floor(Math.random() * max);
 }
 
-export default function Recompense ({ emoji, title, points, custom=false }) {
-
+export default function Recompense ({ emoji, title, point, custom=false, id="", edit={}}) {
+    const {AddPoints, DeleteReward} = useTasks();
     const [couleur] = useState(couleurs[getRandomInt(5)]);
+
+    const ObtenirRecompense = async () => {
+        AddPoints(0-point);
+        console.log(await Linking.canOpenURL("sms:"));
+        const message = `Je viens d'acheter la récompense ${title} !`;
+
+        const url = Platform.select({
+            ios: `sms:&body=${encodeURIComponent(message)}`,
+            android: `sms:?body=${encodeURIComponent(message)}`
+        });
+
+        const supported = await Linking.canOpenURL("sms:");
+
+        if (supported) {
+            await Linking.openURL(url);
+        }
+    };
 
     return (
             custom ? 
@@ -21,11 +39,17 @@ export default function Recompense ({ emoji, title, points, custom=false }) {
                         </View>
                         <View style={{ flex: 1 }}>
                             <Text style={styles.title}>{title}</Text>
-                            <Text>{points} pts</Text>
+                            <Text>{point} pts</Text>
                         </View>
                     </View>
                     <View style={{flexDirection: "row", gap: 5}}>
-                        <Pressable style={({ pressed }) => [
+                        <Pressable onPress={() => {
+                            edit.setEmoji(emoji);
+                            edit.setPointRecompense(point);
+                            edit.setEdit(true);
+                            edit.setName(title);
+                            edit.setId(id);
+                        }} style={({ pressed }) => [
                             styles.custom_bouton,
                             {
                                 backgroundColor: pressed ? "#bbb8b8" : "#ffffff"
@@ -33,7 +57,7 @@ export default function Recompense ({ emoji, title, points, custom=false }) {
                         ]}>
                             <FontAwesome name={"edit"} size={20} color={"#57509a"} />
                         </Pressable>
-                        <Pressable style={({ pressed }) => [
+                        <Pressable onPress={() => {DeleteReward(id)}} style={({ pressed }) => [
                             styles.custom_bouton,
                             {
                                 backgroundColor: pressed ? "#bbb8b8" : "#ffffff"
@@ -54,9 +78,9 @@ export default function Recompense ({ emoji, title, points, custom=false }) {
 
                     <View style={{alignItems: "center", gap: 10}}>
                         <Text style={styles.points}>
-                            {points} pts
+                            {point} pts
                         </Text>
-                        <Pressable style={({ pressed }) => [
+                        <Pressable onPress={ObtenirRecompense} style={({ pressed }) => [
                             styles.bouton,
                             {
                                 backgroundColor: pressed ? "#bbb8b8" : "#ffffff"

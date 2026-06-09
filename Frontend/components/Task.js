@@ -4,31 +4,39 @@ import { useTasks } from '../context/TaskContext';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 
-export default function Task({text, point, id, valid}) {
+export default function Task({ text, point, id, valid, onError }) {
     const [checked, setChecked] = useState(valid);
-    const {taches, points, AddTask, UpdateTask, DeleteTaskById, AddPoints} = useTasks();
+    const { UpdateTask, DeleteTaskById, AddPoints } = useTasks();
     const swipeableRef = useRef(null);
     
     const Check = async () => {
-        await UpdateTask(id);
-        if (!checked)
-        {
-            AddPoints(point);
-        }
-        else
-        {
-            AddPoints(-point);
-        }
         setChecked(!checked);
-    }
+        const pointsRes = await AddPoints(checked ? 0 - point : point);
+        if (!pointsRes.result) {
+            setChecked(checked);
+            onError?.(pointsRes.msg);
+            return;
+        }
+        const taskRes = await UpdateTask(id);
+        if (!taskRes.result) {
+            setChecked(checked);
+            onError?.(taskRes.msg);
+        }
+    };
 
     const Delete = async () => {
-        if (checked)
-        {
-            AddPoints(0-point)
+        if (checked) {
+            const pointsRes = await AddPoints(0 - point);
+            if (!pointsRes.result) {
+                onError?.(pointsRes.msg);
+                return;
+            }
         }
-        DeleteTaskById(id);
-    }
+        const res = await DeleteTaskById(id);
+        if (!res.result) {
+            onError?.(res.msg);
+        }
+    };
 
     const renderLeftActions = () => (
         <Pressable onPress={Delete} style={styles.delete_task}>
@@ -43,34 +51,28 @@ export default function Task({text, point, id, valid}) {
             leftThreshold={200}
             onSwipeableLeftOpen={() => {
                 Delete();
-                swipeableRef.current?.close()
+                swipeableRef.current?.close();
             }}
         >
             <Pressable
                 style={({ pressed }) => [
                     styles.contenair,
-                    {
-                        backgroundColor: pressed || checked ? '#fcfcfc' : '#ffffff',
-                    }
+                    { backgroundColor: pressed || checked ? '#fcfcfc' : '#ffffff' }
                 ]}
                 onPress={Check}
             >
                 <View style={styles.leftsize}>
-                    {
-                        checked ? 
-                            <View style={styles.checkboxTrue}>
-                                <Text style={styles.char}>✓</Text>
-                            </View>
-                        :
-                            <View style={styles.checkboxFalse}>
-
-                            </View>
+                    {checked ?
+                        <View style={styles.checkboxTrue}>
+                            <Text style={styles.char}>✓</Text>
+                        </View>
+                    :
+                        <View style={styles.checkboxFalse} />
                     }
-                    <Text style={checked ? {textDecorationLine: 'line-through', color:"#646462"}: null}>
+                    <Text style={checked ? {textDecorationLine: 'line-through', color:"#646462"} : null}>
                         {text}
                     </Text>
                 </View>
-                    
                 <Text style={checked ? styles.pointTrue : styles.pointFalse}>
                     + {point} pts
                 </Text>
@@ -85,15 +87,12 @@ const styles = StyleSheet.create({
         marginLeft: 25,
         marginRight: 25,
         padding: 15,
-
         flexDirection: 'row',
         justifyContent: 'space-between',
-
         borderWidth: 1,
         borderColor: '#f3f2f1',
         borderRadius: 15,
     },
-
     delete_task: {
         backgroundColor:"#df2b03",
         margin: 6,
@@ -103,7 +102,6 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         width: "80%",
     },
-
     checkboxFalse: {
         backgroundColor: 'white',
         borderWidth: 2,
@@ -113,7 +111,6 @@ const styles = StyleSheet.create({
         height: 20,
         width: 20,
     },
-
     checkboxTrue: {
         backgroundColor: '#7F77DD',
         borderRadius: 50,
@@ -122,32 +119,23 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         alignItems: "center",
     },
-
-    char: {
-        color: "white",
-    },
-
-    leftsize: {
-        flexDirection: 'row',
-        gap: 15,
-    },
-
+    char: { color: "white" },
+    leftsize: { flexDirection: 'row', gap: 15 },
     pointFalse: {
         backgroundColor: "#eeedfe",
         color: "#7F77DD",
         borderRadius: 15,
-        fontWeight: 800,
+        fontWeight: '800',
         paddingLeft: 10,
         paddingRight: 10,
         paddingTop: 2,
         paddingBottom: 2,
     },
-
     pointTrue: {
         backgroundColor: "#e1f6ef",
         color: "#56877b",
         borderRadius: 15,
-        fontWeight: 800,
+        fontWeight: '800',
         paddingLeft: 10,
         paddingRight: 10,
         paddingTop: 2,

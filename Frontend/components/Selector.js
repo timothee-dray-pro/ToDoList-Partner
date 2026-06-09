@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, Text, TextInput, Modal } from 'react-native';
 
 export default function Selector({ onChange, valueDeparture, values, add = false }) {
     const [modal, setModal] = useState(false);
     const [newChar, setNewChar] = useState("");
     const [Values, setValues] = useState(values);
+
+    useEffect(() => {
+        if (!Values.includes(valueDeparture)) setValues([...Values, valueDeparture]);
+    }, [valueDeparture])
 
     return (
         <View style={styles.body}>

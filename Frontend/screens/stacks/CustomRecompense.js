@@ -1,11 +1,37 @@
 import { Pressable, StyleSheet, View, Text, ScrollView, TextInput } from 'react-native';
 import Selector from '../../components/Selector';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Recompense from '../../components/Recompense';
+import { useTasks } from '../../context/TaskContext';
 
 export default function ({ navigation }) {
+    const {token, prenomPartenaire, reward, AddReward, EditReward} = useTasks();
+
+    const [edit, setEdit] = useState(false);
+    const [idToUpdate, setIdToUpdate] = useState("");
+    const [newName, setNewName] = useState("");
     const [emoji, setEmoji] = useState("🎬");
     const [pointRecompense, setPointRecompense] = useState(50);
+
+    const Ajouter = async () => {
+        await AddReward(newName, emoji, pointRecompense);
+        setNewName("");
+        setEmoji("🎬");
+        setPointRecompense(50);
+    }
+
+    const Modifier = async () => {
+        await EditReward(idToUpdate, newName, emoji, pointRecompense);
+        setIdToUpdate("");
+        setEdit(false);
+        setNewName("");
+        setEmoji("🎬");
+        setPointRecompense(50);
+    }
+
+    useEffect(() => {
+        if (!token) navigation.replace("Authentification");
+    }, [token])
 
     return (
         <View style={{flex: 1,}}>
@@ -16,16 +42,16 @@ export default function ({ navigation }) {
                 <Text style={styles.title}>
                     Mes récompenses
                 </Text>
-                <Text style={{color:'#dddbf6'}}>Définies pour Carmen</Text>
+                <Text style={{color:'#dddbf6'}}>Définies pour {prenomPartenaire}</Text>
             </View>
 
             <ScrollView style={styles.body} contentContainerStyle={{paddingBottom: 50}}>
                 <View style={styles.categorie}>
-                    <Text style={styles.subtitle}>AJOUTER UNE RÉCOMPENSE</Text>
+                    <Text style={styles.subtitle}>{edit ? "MODIFIER" : "AJOUTER"} UNE RÉCOMPENSE</Text>
                     <View style={styles.contenair}>
                         <View style={styles.champ}>
                             <Text style={styles.subtitle}>NOM</Text>
-                            <TextInput style={styles.input} placeholder='Entrez le nom de la récompense'/>
+                            <TextInput value={newName} onChangeText={(e) => setNewName(e)} style={styles.input} placeholder='Entrez le nom de la récompense'/>
                         </View>
                         
                         <View style={styles.champ}>
@@ -37,24 +63,25 @@ export default function ({ navigation }) {
                             <Text style={styles.subtitle}>POINTS REQUIS</Text>
                             <Selector onChange={setPointRecompense} valueDeparture={pointRecompense} values={[50, 100, 200, 300, 500]} add={true}/>
                         </View>
-                        <Pressable style={({ pressed }) => [
+                        <Pressable onPress={edit ? Modifier : Ajouter} style={({ pressed }) => [
                             styles.bouton,
                             {
                                 backgroundColor: pressed ? "#bbb8b8" : "#ffffff",
                             }
                             ]}
                         >
-                            <Text style={{fontSize: 17, fontWeight:600}}>+ Ajouter</Text>
+                            <Text style={{fontSize: 17, fontWeight:600}}>{edit ? "Modifier" : "+ Ajouter"}</Text>
                         </Pressable>
                     </View>
                 </View>
 
                 <View style={styles.categorie}>
                     <View style={{flexDirection: "row",}}>
-                        <Text style={styles.subtitle}>LISTE ACTUELLE </Text><Text style={styles.numberSubtitle}>4</Text>
+                        <Text style={styles.subtitle}>LISTE ACTUELLE </Text><Text style={styles.numberSubtitle}>{reward.length}</Text>
                     </View>
-                        <Recompense emoji={"🎬"} title={"Soirée cinéma"} points={200} custom={true}/>
-                        <Recompense emoji={"🍕"} title={"Soirée restaurant"} points={200} custom={true}/>
+                        {
+                            reward.map((r, index) => <Recompense key={index} emoji={r.emoji} id={r.id} title={r.name} point={r.points} custom={true} edit={{setEmoji:setEmoji, setPointRecompense:setPointRecompense, setEdit:setEdit, setName:setNewName, setId:setIdToUpdate}}/>)
+                        }
                 </View>
             </ScrollView>
         </View>

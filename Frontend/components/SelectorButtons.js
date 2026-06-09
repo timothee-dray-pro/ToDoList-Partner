@@ -4,9 +4,9 @@ import { Pressable, StyleSheet, View, Text, TextInput } from 'react-native';
 export default function SelectorButtons ({onChange, value}) {
     return(
         <View style={styles.body}>
-            <Pressable onPress={() => onChange(0)} style={value === 0 ? styles.bouton_point_true : styles.bouton_point_false}>
-                <Text style={value === 0 ? styles.bouton_text_true : styles.bouton_text_false}>
-                    +0
+            <Pressable onPress={() => onChange(5)} style={value === 5 ? styles.bouton_point_true : styles.bouton_point_false}>
+                <Text style={value === 5 ? styles.bouton_text_true : styles.bouton_text_false}>
+                    +5
                 </Text>
             </Pressable>
 

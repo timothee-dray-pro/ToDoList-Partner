@@ -1,7 +1,15 @@
 import { Pressable, StyleSheet, View, Text, ScrollView } from 'react-native';
 import TitleBar from '../../components/TitleBar';
+import { useEffect } from 'react';
 
 export default function Authentification ({ navigation }) {
+    useEffect(() => {
+        console.log("URL =", process.env.EXPO_PUBLIC_URL_BACKEND);
+
+        fetch(process.env.EXPO_PUBLIC_URL_BACKEND)
+            .then(res => console.log("STATUS =", res.status))
+            .catch(err => console.log("ERROR =", err));
+        }, []);
     return (
         <View style={{flex: 1}}>
             <View style={styles.header}>

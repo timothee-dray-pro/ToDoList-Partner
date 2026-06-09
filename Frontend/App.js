@@ -20,6 +20,7 @@ import CustomRecompense from './screens/stacks/CustomRecompense';
 
 import { TaskProvider } from './context/TaskContext';
 
+
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
