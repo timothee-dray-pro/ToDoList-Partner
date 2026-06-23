@@ -34,7 +34,6 @@ const dateToLocalString = (date) => {
 };
 
 export default function DayCalendar({ taches = [], onError }) {
-  console.log(taches);
   // Aujourd'hui comme date de départ
   const today = useMemo(() => {
     const d = new Date();
