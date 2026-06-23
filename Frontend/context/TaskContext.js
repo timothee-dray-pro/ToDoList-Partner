@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from "react";
 
 const TaskContext = createContext();
 const url = process.env.EXPO_PUBLIC_URL_BACKEND;
@@ -6,28 +6,29 @@ const url = process.env.EXPO_PUBLIC_URL_BACKEND;
 // Traduction des erreurs API en français
 const translateError = (error) => {
   const errors = {
-    "Missing fields":                  "Tous les champs sont obligatoires.",
-    "Missing token":                   "Session expirée, reconnecte-toi.",
-    "Missing token or id":             "Erreur système",
-    "Missing token or new_name":       "Erreur système",
-    "Missing token or new_mail":       "Erreur système",
-    "Missing token or passwords":      "Erreur système",
-    "Missing token or mail":           "Erreur système",
-    "Missing token or points":         "Erreur système",
-    "Missing token, name or points":   "Tous les champs sont obligatoires.",
-    "Invalid token":                   "ESession expirée, reconnecte-toi.",
-    "Invalid time range":              "L'heure de fin doit être après l'heure de début.",
-    "Points must be > 0":              "Les points doivent être supérieurs à 0.",
-    "User already exists":             "Un compte existe déjà avec cet email.",
-    "User not found":                  "Aucun compte trouvé avec cet email.",
-    "Wrong password":                  "Mot de passe incorrect.",
-    "Wrong old password":              "L'ancien mot de passe est incorrect.",
-    "Email already in use":            "Cet email est déjà utilisé.",
-    "Partner not found":               "Aucun utilisateur trouvé avec cet email.",
-    "You cannot set yourself as partner": "Tu ne peux pas te mettre toi-même en partenaire.",
-    "Task not found":                  "Tâche introuvable.",
-    "Reward not found":                "Récompense introuvable.",
-    "Partner not found":               "Partenaire introuvable.",
+    "Missing fields": "Tous les champs sont obligatoires.",
+    "Missing token": "Session expirée, reconnecte-toi.",
+    "Missing token or id": "Erreur système",
+    "Missing token or new_name": "Erreur système",
+    "Missing token or new_mail": "Erreur système",
+    "Missing token or passwords": "Erreur système",
+    "Missing token or mail": "Erreur système",
+    "Missing token or points": "Erreur système",
+    "Missing token, name or points": "Tous les champs sont obligatoires.",
+    "Invalid token": "ESession expirée, reconnecte-toi.",
+    "Invalid time range": "L'heure de fin doit être après l'heure de début.",
+    "Points must be > 0": "Les points doivent être supérieurs à 0.",
+    "User already exists": "Un compte existe déjà avec cet email.",
+    "User not found": "Aucun compte trouvé avec cet email.",
+    "Wrong password": "Mot de passe incorrect.",
+    "Wrong old password": "L'ancien mot de passe est incorrect.",
+    "Email already in use": "Cet email est déjà utilisé.",
+    "Partner not found": "Aucun utilisateur trouvé avec cet email.",
+    "You cannot set yourself as partner":
+      "Tu ne peux pas te mettre toi-même en partenaire.",
+    "Task not found": "Tâche introuvable.",
+    "Reward not found": "Récompense introuvable.",
+    "Partner not found": "Partenaire introuvable.",
   };
   return errors[error] || "Une erreur est survenue, réessaie plus tard.";
 };
@@ -53,7 +54,7 @@ export function TaskProvider({ children }) {
     const loadData = async () => {
       try {
         const userRes = await fetch(`${url}/user/get-user`, {
-          headers: { authorization: token }
+          headers: { authorization: token },
         });
         const userData = await userRes.json();
         if (userData.result) {
@@ -63,25 +64,28 @@ export function TaskProvider({ children }) {
         }
 
         const tasksRes = await fetch(`${url}/task/get-tasks`, {
-          headers: { authorization: token }
+          headers: { authorization: token },
         });
         const tasksData = await tasksRes.json();
         if (tasksData.result) setTaches(tasksData.tasks);
 
         const rewardsRes = await fetch(`${url}/reward/get-rewards`, {
-          headers: { authorization: token }
+          headers: { authorization: token },
         });
         const rewardsData = await rewardsRes.json();
         if (rewardsData.result) setReward(rewardsData.rewards);
 
-        const partnerRewardsRes = await fetch(`${url}/reward/get-rewards-partenaire`, {
-          headers: { authorization: token }
-        });
+        const partnerRewardsRes = await fetch(
+          `${url}/reward/get-rewards-partenaire`,
+          {
+            headers: { authorization: token },
+          },
+        );
         const partnerRewardsData = await partnerRewardsRes.json();
-        if (partnerRewardsData.result) setRewardPartenaire(partnerRewardsData.rewards);
+        if (partnerRewardsData.result)
+          setRewardPartenaire(partnerRewardsData.rewards);
 
         await GetPartner();
-
       } catch (err) {
         console.log("loadData error:", err);
       }
@@ -94,15 +98,20 @@ export function TaskProvider({ children }) {
     setToken(token);
   };
 
-  const AddTask = async (name, points, heureDebut = "10:00", heureFin = "11:00") => {
+  const AddTask = async (
+    name,
+    points,
+    heureDebut = "10:00",
+    heureFin = "11:00",
+  ) => {
     try {
       const res = await fetch(`${url}/task/add-task`, {
         method: "POST",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ name, points, heureDebut, heureFin })
+        body: JSON.stringify({ name, points, heureDebut, heureFin }),
       });
       const data = await res.json();
-      console.log(data)
+      console.log(data);
       if (data.result) {
         setTaches([...taches, data.task]);
         return { result: true, msg: "" };
@@ -119,12 +128,48 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/task/toggle-task-valid`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id })
+        body: JSON.stringify({ id }),
       });
       const data = await res.json();
 
       if (data.result) {
-        setTaches(taches.map(t => t.id === id ? { ...t, valid: data.task.valid } : t));
+        setTaches(
+          taches.map((t) =>
+            t.id === id ? { ...t, valid: data.task.valid } : t,
+          ),
+        );
+        return { result: true, msg: "" };
+      } else {
+        return { result: false, msg: translateError(data.error) };
+      }
+    } catch (err) {
+      return { result: false, msg: "Impossible de contacter le serveur." };
+    }
+  };
+
+  // Modifie le titre et les heures d'une tâche (pas le score)
+  const UpdateTaskById = async (id, name, heureDebut, heureFin) => {
+    try {
+      const res = await fetch(`${url}/task/update-task`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", authorization: token },
+        body: JSON.stringify({ id, name, heureDebut, heureFin }),
+      });
+      const data = await res.json();
+
+      if (data.result) {
+        setTaches(
+          taches.map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  name: data.task.name,
+                  heureDebut: data.task.heureDebut,
+                  heureFin: data.task.heureFin,
+                }
+              : t,
+          ),
+        );
         return { result: true, msg: "" };
       } else {
         return { result: false, msg: translateError(data.error) };
@@ -139,12 +184,12 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/task/delete-task`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id })
+        body: JSON.stringify({ id }),
       });
       const data = await res.json();
 
       if (data.result) {
-        setTaches(taches.filter(t => t.id !== id));
+        setTaches(taches.filter((t) => t.id !== id));
         return { result: true, msg: "" };
       } else {
         return { result: false, msg: translateError(data.error) };
@@ -161,7 +206,7 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/user/update-points`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ points: point })
+        body: JSON.stringify({ points: point }),
       });
       const data = await res.json();
 
@@ -182,7 +227,7 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/user/update-name`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ new_name })
+        body: JSON.stringify({ new_name }),
       });
       const data = await res.json();
 
@@ -202,7 +247,7 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/user/update-mail`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ new_mail })
+        body: JSON.stringify({ new_mail }),
       });
       const data = await res.json();
 
@@ -222,7 +267,7 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/user/update-password`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ old_password, new_password })
+        body: JSON.stringify({ old_password, new_password }),
       });
       const data = await res.json();
 
@@ -239,7 +284,7 @@ export function TaskProvider({ children }) {
   const GetPartner = async () => {
     try {
       const res = await fetch(`${url}/user/get-partenaire`, {
-        headers: { authorization: token }
+        headers: { authorization: token },
       });
       const data = await res.json();
 
@@ -262,7 +307,6 @@ export function TaskProvider({ children }) {
       setPrenomPartenaire(data.partenaire.name);
       setMailPartenaire(data.partenaire.mail);
       return { result: true, msg: "" };
-
     } catch (err) {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
@@ -273,7 +317,7 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/user/change-partenaire`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ mail })
+        body: JSON.stringify({ mail }),
       });
       const data = await res.json();
 
@@ -283,7 +327,7 @@ export function TaskProvider({ children }) {
 
       // Refresh partenaire
       const partnerRes = await fetch(`${url}/user/get-partenaire`, {
-        headers: { authorization: token }
+        headers: { authorization: token },
       });
       const partnerData = await partnerRes.json();
 
@@ -295,7 +339,7 @@ export function TaskProvider({ children }) {
 
       // Refresh rewards partenaire
       const rewardsRes = await fetch(`${url}/reward/get-rewards-partenaire`, {
-        headers: { authorization: token }
+        headers: { authorization: token },
       });
       const rewardsData = await rewardsRes.json();
 
@@ -304,7 +348,6 @@ export function TaskProvider({ children }) {
       }
 
       return { result: true, msg: "" };
-
     } catch (err) {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
@@ -315,7 +358,7 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/reward/add-reward`, {
         method: "POST",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ name, emoji, points })
+        body: JSON.stringify({ name, emoji, points }),
       });
       const data = await res.json();
 
@@ -335,12 +378,12 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/reward/edit-reward`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id, name, emoji, points })
+        body: JSON.stringify({ id, name, emoji, points }),
       });
       const data = await res.json();
 
       if (data.result) {
-        setReward(reward.map(r => r.id === id ? data.reward : r));
+        setReward(reward.map((r) => (r.id === id ? data.reward : r)));
         return { result: true, msg: "" };
       } else {
         return { result: false, msg: translateError(data.error) };
@@ -355,12 +398,12 @@ export function TaskProvider({ children }) {
       const res = await fetch(`${url}/reward/delete-reward`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id })
+        body: JSON.stringify({ id }),
       });
       const data = await res.json();
 
       if (data.result) {
-        setReward(reward.filter(r => r.id !== id));
+        setReward(reward.filter((r) => r.id !== id));
         return { result: true, msg: "" };
       } else {
         return { result: false, msg: translateError(data.error) };
@@ -371,31 +414,34 @@ export function TaskProvider({ children }) {
   };
 
   return (
-    <TaskContext.Provider value={{
-      taches,
-      points,
-      prenom,
-      mail,
-      reward,
-      token,
-      prenomPartenaire,
-      mailPartenaire,
-      rewardPartenaire,
-      havePartenaire,
-      UpdateToken,
-      AddTask,
-      UpdateTask,
-      DeleteTaskById,
-      AddPoints,
-      UpdateName,
-      UpdateMail,
-      UpdatePassword,
-      ChangePartner,
-      AddReward,
-      EditReward,
-      DeleteReward,
-      GetPartner,
-    }}>
+    <TaskContext.Provider
+      value={{
+        taches,
+        points,
+        prenom,
+        mail,
+        reward,
+        token,
+        prenomPartenaire,
+        mailPartenaire,
+        rewardPartenaire,
+        havePartenaire,
+        UpdateToken,
+        AddTask,
+        UpdateTask,
+        UpdateTaskById,
+        DeleteTaskById,
+        AddPoints,
+        UpdateName,
+        UpdateMail,
+        UpdatePassword,
+        ChangePartner,
+        AddReward,
+        EditReward,
+        DeleteReward,
+        GetPartner,
+      }}
+    >
       {children}
     </TaskContext.Provider>
   );
