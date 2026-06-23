@@ -1,8 +1,18 @@
 import { useRef, useState } from "react";
-import { Pressable, View, Text, StyleSheet } from "react-native";
+import {
+  Pressable,
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  TextInput,
+} from "react-native";
 import { useTasks } from "../context/TaskContext";
 import Swipeable from "react-native-gesture-handler/Swipeable";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
+
+const HEURE_HAUTEUR = 60;
+const SEUIL_COMPACT = 50;
 
 export default function Task({
   text,
@@ -11,16 +21,36 @@ export default function Task({
   valid,
   heureDebut,
   heureFin,
+  duree = 1,
+  isNarrow = false,
   onError,
 }) {
   const [checked, setChecked] = useState(valid);
-  const { UpdateTask, DeleteTaskById, AddPoints } = useTasks();
+  const { UpdateTask, DeleteTaskById, UpdateTaskById, AddPoints } = useTasks();
   const swipeableRef = useRef(null);
+
+  const [modalEdit, setModalEdit] = useState(false);
+  const [newTitle, setNewTitle] = useState(text);
+  const [newDebut, setNewDebut] = useState("");
+  const [newFin, setNewFin] = useState("");
+  const [editError, setEditError] = useState("");
+
+  const cardHeight = HEURE_HAUTEUR * duree;
+  const isCompact = cardHeight < SEUIL_COMPACT;
 
   const formatHeure = (iso) => {
     const d = new Date(iso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   };
+
+  // Insère automatiquement le ":" après les 2 premiers chiffres
+  const formatTimeInput = (value) => {
+    const digits = value.replace(/\D/g, "");
+    if (digits.length <= 2) return digits;
+    return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
+  };
+
+  const isValidTime = (time) => /^([01]\d|2[0-3]):([0-5]\d)$/.test(time);
 
   const Check = async () => {
     setChecked(!checked);
@@ -51,6 +81,41 @@ export default function Task({
     }
   };
 
+  const OpenEdit = () => {
+    setNewTitle(text);
+    setNewDebut(formatHeure(heureDebut));
+    setNewFin(formatHeure(heureFin));
+    setEditError("");
+    setModalEdit(true);
+    swipeableRef.current?.close();
+  };
+
+  const HandleEdit = async () => {
+    setEditError("");
+    if (!newTitle.trim()) {
+      setEditError("Le titre ne peut pas être vide.");
+      return;
+    }
+    if (!isValidTime(newDebut)) {
+      setEditError("Heure de début invalide (format HH:MM).");
+      return;
+    }
+    if (!isValidTime(newFin)) {
+      setEditError("Heure de fin invalide (format HH:MM).");
+      return;
+    }
+    if (newDebut >= newFin) {
+      setEditError("L'heure de fin doit être après l'heure de début.");
+      return;
+    }
+    const res = await UpdateTaskById(id, newTitle.trim(), newDebut, newFin);
+    if (!res.result) {
+      setEditError(res.msg);
+      return;
+    }
+    setModalEdit(false);
+  };
+
   const renderLeftActions = () => (
     <Pressable onPress={Delete} style={styles.delete_task}>
       <FontAwesome
@@ -62,65 +127,178 @@ export default function Task({
     </Pressable>
   );
 
+  const renderRightActions = () => (
+    <Pressable onPress={OpenEdit} style={styles.edit_task}>
+      <FontAwesome
+        style={{ marginRight: 15 }}
+        name={"pencil"}
+        size={25}
+        color={"white"}
+      />
+    </Pressable>
+  );
+
   return (
-    <Swipeable
-      renderLeftActions={renderLeftActions}
-      ref={swipeableRef}
-      leftThreshold={200}
-      onSwipeableLeftOpen={() => {
-        Delete();
-        swipeableRef.current?.close();
-      }}
-    >
-      <Pressable
-        style={({ pressed }) => [
-          styles.contenair,
-          {
-            backgroundColor: pressed
-              ? "#fcfcfc"
-              : checked
-                ? "#f7f6ff"
-                : "#ffffff",
-          },
-        ]}
-        onPress={Check}
+    <>
+      <Swipeable
+        renderLeftActions={renderLeftActions}
+        renderRightActions={renderRightActions}
+        ref={swipeableRef}
+        leftThreshold={200}
+        rightThreshold={200}
+        onSwipeableLeftOpen={() => {
+          Delete();
+          swipeableRef.current?.close();
+        }}
+        onSwipeableRightOpen={OpenEdit}
       >
-        {/* Barre d'accent à gauche */}
-        <View
-          style={[
-            styles.accent,
-            { backgroundColor: checked ? "#7F77DD" : "#cbcbcb" },
+        <Pressable
+          style={({ pressed }) => [
+            styles.contenair,
+            {
+              height: cardHeight,
+              padding: isCompact ? 4 : 12,
+              flexDirection: isNarrow ? "column" : "row",
+
+              backgroundColor: pressed
+                ? "#fcfcfc"
+                : checked
+                  ? "#f7f6ff"
+                  : "#ffffff",
+            },
           ]}
-        />
+          onPress={Check}
+        >
+          <View
+            style={[
+              styles.accent,
+              {
+                backgroundColor: checked ? "#7F77DD" : "#cbcbcb",
+                marginRight: isCompact ? 6 : 12,
+              },
+            ]}
+          />
 
-        {/* Checkbox */}
-        {checked ? (
-          <View style={styles.checkboxTrue}>
-            <Text style={styles.char}>✓</Text>
+          {checked ? (
+            <View
+              style={[
+                styles.checkboxTrue,
+                isCompact && {
+                  height: 12,
+                  width: 12,
+                  borderRadius: 6,
+                  marginRight: 6,
+                },
+              ]}
+            >
+              <Text style={[styles.char, isCompact && { fontSize: 8 }]}>✓</Text>
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.checkboxFalse,
+                isCompact && {
+                  height: 12,
+                  width: 12,
+                  borderRadius: 6,
+                  marginRight: 6,
+                },
+              ]}
+            />
+          )}
+
+          <View style={styles.middle}>
+            <Text
+              style={checked ? styles.titleChecked : styles.title}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {text}
+            </Text>
+
+            {!isCompact && (
+              <Text style={styles.hours}>
+                {formatHeure(heureDebut)} – {formatHeure(heureFin)}
+              </Text>
+            )}
           </View>
-        ) : (
-          <View style={styles.checkboxFalse} />
-        )}
 
-        {/* Titre + horaire */}
-        <View style={styles.middle}>
-          <Text
-            style={checked ? styles.titleChecked : styles.title}
-            numberOfLines={1}
-          >
-            {text}
-          </Text>
-          <Text style={styles.hours}>
-            {formatHeure(heureDebut)} – {formatHeure(heureFin)}
-          </Text>
+          {cardHeight > 30 && !isNarrow && (
+            <Text style={checked ? styles.pointTrue : styles.pointFalse}>
+              + {point} pts
+            </Text>
+          )}
+        </Pressable>
+      </Swipeable>
+
+      <Modal
+        visible={modalEdit}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalEdit(false)}
+      >
+        <View style={styles.overlay}>
+          <View style={styles.popup}>
+            <Text style={styles.popupTitle}>Modifier la tâche</Text>
+
+            <TextInput
+              value={newTitle}
+              onChangeText={(v) => {
+                setNewTitle(v);
+                setEditError("");
+              }}
+              placeholder="Titre de la tâche"
+              autoCapitalize="sentences"
+              style={styles.popupInput}
+            />
+
+            <TextInput
+              value={newDebut}
+              onChangeText={(v) => {
+                setNewDebut(formatTimeInput(v));
+                setEditError("");
+              }}
+              placeholder="Heure de début (HH:MM)"
+              keyboardType="numeric"
+              maxLength={5}
+              style={styles.popupInput}
+            />
+
+            <TextInput
+              value={newFin}
+              onChangeText={(v) => {
+                setNewFin(formatTimeInput(v));
+                setEditError("");
+              }}
+              placeholder="Heure de fin (HH:MM)"
+              keyboardType="numeric"
+              maxLength={5}
+              style={styles.popupInput}
+            />
+
+            {editError ? (
+              <Text style={styles.errorText}>{editError}</Text>
+            ) : null}
+
+            <Pressable
+              onPress={HandleEdit}
+              style={({ pressed }) => [
+                styles.bouton,
+                { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
+              ]}
+            >
+              <Text style={{ fontSize: 17, fontWeight: "600" }}>
+                Enregistrer
+              </Text>
+            </Pressable>
+
+            <Pressable onPress={() => setModalEdit(false)}>
+              <Text style={styles.annuler}>Annuler</Text>
+            </Pressable>
+          </View>
         </View>
-
-        {/* Points */}
-        <Text style={checked ? styles.pointTrue : styles.pointFalse}>
-          + {point} pts
-        </Text>
-      </Pressable>
-    </Swipeable>
+      </Modal>
+    </>
   );
 }
 
@@ -146,8 +324,17 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     justifyContent: "center",
     alignItems: "flex-start",
-    width: 800,
+    width: "100%",
     paddingLeft: 15,
+  },
+  edit_task: {
+    backgroundColor: "#1D9E75",
+    marginVertical: 6,
+    borderRadius: 15,
+    justifyContent: "center",
+    alignItems: "flex-end",
+    width: "100%",
+    paddingRight: 15,
   },
   checkboxFalse: {
     backgroundColor: "white",
@@ -202,5 +389,50 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 2,
     marginLeft: 8,
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  popup: {
+    width: 280,
+    padding: 20,
+    backgroundColor: "white",
+    borderRadius: 12,
+    gap: 12,
+  },
+  popupTitle: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#333",
+  },
+  popupInput: {
+    backgroundColor: "#f2f2f2",
+    borderWidth: 1,
+    borderColor: "#cfcfcd",
+    borderRadius: 12,
+    padding: 10,
+    fontSize: 14,
+  },
+  bouton: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 8,
+    borderColor: "#d2d2d2",
+    borderWidth: 1,
+    borderRadius: 8,
+  },
+  annuler: {
+    textAlign: "center",
+    color: "#999",
+    fontSize: 13,
+    marginTop: 4,
+  },
+  errorText: {
+    color: "#E24B4A",
+    fontSize: 12,
+    textAlign: "center",
   },
 });
