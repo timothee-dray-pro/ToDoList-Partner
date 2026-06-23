@@ -1,6 +1,4 @@
 Fonctionnalite manquante :
-Calendrier
-Demander a claude de faire les jours precedents
 
 Ajouter l'horraire a l'ecran ajouter une tache
 Validation tache de la veille

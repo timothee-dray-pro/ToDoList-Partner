@@ -68,6 +68,7 @@ export default function Task({
   };
 
   const Delete = async () => {
+    console.log("d");
     if (checked) {
       const pointsRes = await AddPoints(0 - point);
       if (!pointsRes.result) {

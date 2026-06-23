@@ -1,9 +1,8 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
 
 const TaskContext = createContext();
 const url = process.env.EXPO_PUBLIC_URL_BACKEND;
 
-// Traduction des erreurs API en français
 const translateError = (error) => {
   const errors = {
     "Missing fields": "Tous les champs sont obligatoires.",
@@ -15,7 +14,7 @@ const translateError = (error) => {
     "Missing token or mail": "Erreur système",
     "Missing token or points": "Erreur système",
     "Missing token, name or points": "Tous les champs sont obligatoires.",
-    "Invalid token": "ESession expirée, reconnecte-toi.",
+    "Invalid token": "Session expirée, reconnecte-toi.",
     "Invalid time range": "L'heure de fin doit être après l'heure de début.",
     "Points must be > 0": "Les points doivent être supérieurs à 0.",
     "User already exists": "Un compte existe déjà avec cet email.",
@@ -28,7 +27,6 @@ const translateError = (error) => {
       "Tu ne peux pas te mettre toi-même en partenaire.",
     "Task not found": "Tâche introuvable.",
     "Reward not found": "Récompense introuvable.",
-    "Partner not found": "Partenaire introuvable.",
   };
   return errors[error] || "Une erreur est survenue, réessaie plus tard.";
 };
@@ -39,64 +37,86 @@ export function TaskProvider({ children }) {
   const [prenom, setPrenom] = useState("");
   const [mail, setMail] = useState("");
   const [reward, setReward] = useState([]);
-
   const [token, setToken] = useState("");
-
   const [havePartenaire, setHavePartenaire] = useState(false);
   const [prenomPartenaire, setPrenomPartenaire] = useState("");
   const [mailPartenaire, setMailPartenaire] = useState("");
   const [rewardPartenaire, setRewardPartenaire] = useState([]);
 
-  // LOAD USER DATA
+  // Empêche loadData de tourner en parallèle si token change rapidement
+  const isLoadingRef = useRef(false);
+
   useEffect(() => {
     if (!token) return;
+    if (isLoadingRef.current) return;
 
     const loadData = async () => {
+      isLoadingRef.current = true;
       try {
-        const userRes = await fetch(`${url}/user/get-user`, {
-          headers: { authorization: token },
-        });
-        const userData = await userRes.json();
+        // Tous les appels en parallèle — au lieu de séquentiels
+        const [userRes, tasksRes, rewardsRes, partnerRewardsRes, partnerRes] =
+          await Promise.all([
+            fetch(`${url}/user/get-user`, {
+              headers: { authorization: token },
+            }),
+            fetch(`${url}/task/get-tasks`, {
+              headers: { authorization: token },
+            }),
+            fetch(`${url}/reward/get-rewards`, {
+              headers: { authorization: token },
+            }),
+            fetch(`${url}/reward/get-rewards-partenaire`, {
+              headers: { authorization: token },
+            }),
+            fetch(`${url}/user/get-partenaire`, {
+              headers: { authorization: token },
+            }),
+          ]);
+
+        const [
+          userData,
+          tasksData,
+          rewardsData,
+          partnerRewardsData,
+          partnerData,
+        ] = await Promise.all([
+          userRes.json(),
+          tasksRes.json(),
+          rewardsRes.json(),
+          partnerRewardsRes.json(),
+          partnerRes.json(),
+        ]);
+
         if (userData.result) {
           setPrenom(userData.user.name);
           setMail(userData.user.mail);
           setPoints(userData.user.points);
         }
-
-        const tasksRes = await fetch(`${url}/task/get-tasks`, {
-          headers: { authorization: token },
-        });
-        const tasksData = await tasksRes.json();
         if (tasksData.result) setTaches(tasksData.tasks);
-
-        const rewardsRes = await fetch(`${url}/reward/get-rewards`, {
-          headers: { authorization: token },
-        });
-        const rewardsData = await rewardsRes.json();
         if (rewardsData.result) setReward(rewardsData.rewards);
-
-        const partnerRewardsRes = await fetch(
-          `${url}/reward/get-rewards-partenaire`,
-          {
-            headers: { authorization: token },
-          },
-        );
-        const partnerRewardsData = await partnerRewardsRes.json();
         if (partnerRewardsData.result)
           setRewardPartenaire(partnerRewardsData.rewards);
 
-        await GetPartner();
+        if (partnerData.result && partnerData.partenaire) {
+          setHavePartenaire(true);
+          setPrenomPartenaire(partnerData.partenaire.name);
+          setMailPartenaire(partnerData.partenaire.mail);
+        } else {
+          setHavePartenaire(false);
+          setPrenomPartenaire("");
+          setMailPartenaire("");
+        }
       } catch (err) {
         console.log("loadData error:", err);
+      } finally {
+        isLoadingRef.current = false;
       }
     };
 
     loadData();
   }, [token]);
 
-  const UpdateToken = (token) => {
-    setToken(token);
-  };
+  const UpdateToken = (newToken) => setToken(newToken);
 
   const AddTask = async (
     name,
@@ -111,14 +131,12 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ name, points, heureDebut, heureFin }),
       });
       const data = await res.json();
-      console.log(data);
       if (data.result) {
-        setTaches([...taches, data.task]);
+        setTaches((prev) => [...prev, data.task]);
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -131,23 +149,18 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ id }),
       });
       const data = await res.json();
-
       if (data.result) {
-        setTaches(
-          taches.map((t) =>
-            t.id === id ? { ...t, valid: data.task.valid } : t,
-          ),
+        setTaches((prev) =>
+          prev.map((t) => (t.id === id ? { ...t, valid: data.task.valid } : t)),
         );
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
 
-  // Modifie le titre et les heures d'une tâche (pas le score)
   const UpdateTaskById = async (id, name, heureDebut, heureFin) => {
     try {
       const res = await fetch(`${url}/task/update-task`, {
@@ -156,10 +169,9 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ id, name, heureDebut, heureFin }),
       });
       const data = await res.json();
-
       if (data.result) {
-        setTaches(
-          taches.map((t) =>
+        setTaches((prev) =>
+          prev.map((t) =>
             t.id === id
               ? {
                   ...t,
@@ -171,10 +183,9 @@ export function TaskProvider({ children }) {
           ),
         );
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -187,21 +198,19 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ id }),
       });
       const data = await res.json();
-
       if (data.result) {
-        setTaches(taches.filter((t) => t.id !== id));
+        setTaches((prev) => prev.filter((t) => t.id !== id));
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
 
   const AddPoints = async (point) => {
     const temp = points;
-    setPoints(point + points);
+    setPoints((prev) => prev + point);
     try {
       const res = await fetch(`${url}/user/update-points`, {
         method: "PUT",
@@ -209,14 +218,10 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ points: point }),
       });
       const data = await res.json();
-
-      if (data.result) {
-        return { result: true, msg: "" };
-      } else {
-        setPoints(temp);
-        return { result: false, msg: translateError(data.error) };
-      }
-    } catch (err) {
+      if (data.result) return { result: true, msg: "" };
+      setPoints(temp);
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       setPoints(temp);
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
@@ -230,14 +235,12 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ new_name }),
       });
       const data = await res.json();
-
       if (data.result) {
         setPrenom(new_name);
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -250,14 +253,12 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ new_mail }),
       });
       const data = await res.json();
-
       if (data.result) {
         setMail(new_mail);
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -270,13 +271,9 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ old_password, new_password }),
       });
       const data = await res.json();
-
-      if (data.result) {
-        return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
-      }
-    } catch (err) {
+      if (data.result) return { result: true, msg: "" };
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -287,7 +284,6 @@ export function TaskProvider({ children }) {
         headers: { authorization: token },
       });
       const data = await res.json();
-
       if (!data.result) {
         setHavePartenaire(false);
         setPrenomPartenaire("");
@@ -295,19 +291,17 @@ export function TaskProvider({ children }) {
         setRewardPartenaire([]);
         return { result: false, msg: translateError(data.error) };
       }
-
       if (!data.partenaire) {
         setHavePartenaire(false);
         setPrenomPartenaire("");
         setMailPartenaire("");
         return { result: true, msg: "" };
       }
-
       setHavePartenaire(true);
       setPrenomPartenaire(data.partenaire.name);
       setMailPartenaire(data.partenaire.mail);
       return { result: true, msg: "" };
-    } catch (err) {
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -320,35 +314,32 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ mail }),
       });
       const data = await res.json();
-
-      if (!data.result) {
+      if (!data.result)
         return { result: false, msg: translateError(data.error) };
-      }
 
-      // Refresh partenaire
-      const partnerRes = await fetch(`${url}/user/get-partenaire`, {
-        headers: { authorization: token },
-      });
-      const partnerData = await partnerRes.json();
+      // Refresh partenaire + rewards en parallèle
+      const [partnerRes, rewardsRes] = await Promise.all([
+        fetch(`${url}/user/get-partenaire`, {
+          headers: { authorization: token },
+        }),
+        fetch(`${url}/reward/get-rewards-partenaire`, {
+          headers: { authorization: token },
+        }),
+      ]);
+      const [partnerData, rewardsData] = await Promise.all([
+        partnerRes.json(),
+        rewardsRes.json(),
+      ]);
 
       if (partnerData.result && partnerData.partenaire) {
         setPrenomPartenaire(partnerData.partenaire.name);
         setMailPartenaire(partnerData.partenaire.mail);
         setHavePartenaire(true);
       }
-
-      // Refresh rewards partenaire
-      const rewardsRes = await fetch(`${url}/reward/get-rewards-partenaire`, {
-        headers: { authorization: token },
-      });
-      const rewardsData = await rewardsRes.json();
-
-      if (rewardsData.result) {
-        setRewardPartenaire(rewardsData.rewards);
-      }
+      if (rewardsData.result) setRewardPartenaire(rewardsData.rewards);
 
       return { result: true, msg: "" };
-    } catch (err) {
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -361,14 +352,12 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ name, emoji, points }),
       });
       const data = await res.json();
-
       if (data.result) {
-        setReward([...reward, data.reward]);
+        setReward((prev) => [...prev, data.reward]);
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -381,14 +370,12 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ id, name, emoji, points }),
       });
       const data = await res.json();
-
       if (data.result) {
-        setReward(reward.map((r) => (r.id === id ? data.reward : r)));
+        setReward((prev) => prev.map((r) => (r.id === id ? data.reward : r)));
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
@@ -401,14 +388,12 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ id }),
       });
       const data = await res.json();
-
       if (data.result) {
-        setReward(reward.filter((r) => r.id !== id));
+        setReward((prev) => prev.filter((r) => r.id !== id));
         return { result: true, msg: "" };
-      } else {
-        return { result: false, msg: translateError(data.error) };
       }
-    } catch (err) {
+      return { result: false, msg: translateError(data.error) };
+    } catch {
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
