@@ -6,6 +6,8 @@ import {
   TextInput,
   Animated,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { useEffect, useState, useRef, useMemo } from "react";
 import SelectorButtons from "../../components/SelectorButtons";
@@ -125,137 +127,151 @@ export default function AddTask({ navigation }) {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.navigate("Tabs")}
-          style={({ pressed }) => [
-            styles.bouton_retour,
-            { backgroundColor: pressed ? "#b0a9f4" : "#9992e5" },
-          ]}
-        >
-          <Text style={{ color: "white", fontSize: 25 }}>{"<"}</Text>
-        </Pressable>
-        <Text style={styles.title}>Nouvelle tâche</Text>
-        <View style={{ height: 40, width: 40 }} />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.body}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Nom */}
-        <View>
-          <Text style={styles.subtitle}>Nom de la tâche</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Ex: Faire la lessive..."
-            onChangeText={(e) => {
-              setName(e);
-              setErreur("");
-            }}
-            value={name}
-            maxLength={20}
-          />
-        </View>
-
-        {/* Sélecteur de jour */}
-        <View>
-          <Text style={styles.subtitle}>Jour</Text>
-          <Text style={styles.selectedDayLabel}>
-            {formatLongDay(selectedDay)}
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.daysScroll}
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <View style={{ flex: 1 }}>
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => navigation.navigate("Tabs")}
+            style={({ pressed }) => [
+              styles.bouton_retour,
+              { backgroundColor: pressed ? "#b0a9f4" : "#9992e5" },
+            ]}
           >
-            {DAYS.map((day, i) => {
-              const { wd, d } = formatShortDay(day);
-              const isSelected =
-                day.toDateString() === selectedDay.toDateString();
-              return (
-                <Pressable
-                  key={i}
-                  onPress={() => setSelectedDay(day)}
-                  style={[styles.dayPill, isSelected && styles.dayPillSelected]}
-                >
-                  <Text
-                    style={[styles.dayWd, isSelected && styles.dayTextSelected]}
-                  >
-                    {wd}
-                  </Text>
-                  <Text
-                    style={[styles.dayD, isSelected && styles.dayTextSelected]}
-                  >
-                    {d}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+            <Text style={{ color: "white", fontSize: 25 }}>{"<"}</Text>
+          </Pressable>
+          <Text style={styles.title}>Nouvelle tâche</Text>
+          <View style={{ height: 40, width: 40 }} />
         </View>
 
-        {/* Heures */}
-        <View style={styles.hoursRow}>
-          <View style={styles.hourBlock}>
-            <Text style={styles.subtitle}>Début</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="08:00"
-              keyboardType="numeric"
-              maxLength={5}
-              value={heureDebut}
-              onChangeText={(v) => {
-                setHeureDebut(formatTimeInput(v));
-                setErreur("");
-              }}
-            />
-          </View>
-          <View style={styles.hourSeparator}>
-            <Text style={styles.hourArrow}>→</Text>
-          </View>
-          <View style={styles.hourBlock}>
-            <Text style={styles.subtitle}>Fin</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="09:00"
-              keyboardType="numeric"
-              maxLength={5}
-              value={heureFin}
-              onChangeText={(v) => {
-                setHeureFin(formatTimeInput(v));
-                setErreur("");
-              }}
-            />
-          </View>
-        </View>
-
-        {/* Points */}
-        <View>
-          <Text style={styles.subtitle}>Points attribués</Text>
-          <SelectorButtons onChange={setPoint} value={point} />
-        </View>
-
-        {/* Bouton ajouter */}
-        <Pressable
-          onPress={addTask}
-          style={({ pressed }) => [
-            styles.bouton_add_task,
-            { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-          ]}
+        <ScrollView
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.bouton_text}>Ajouter la tâche</Text>
-        </Pressable>
-      </ScrollView>
+          {/* Nom */}
+          <View>
+            <Text style={styles.subtitle}>Nom de la tâche</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ex: Faire la lessive..."
+              onChangeText={(e) => {
+                setName(e);
+                setErreur("");
+              }}
+              value={name}
+              maxLength={20}
+            />
+          </View>
 
-      {/* Toast erreur */}
-      {erreur ? (
-        <Animated.View style={[styles.toast, { opacity: fadeAnim }]}>
-          <Text style={styles.toastText}>⚠️ {erreur}</Text>
-        </Animated.View>
-      ) : null}
-    </View>
+          {/* Sélecteur de jour */}
+          <View>
+            <Text style={styles.subtitle}>Jour</Text>
+            <Text style={styles.selectedDayLabel}>
+              {formatLongDay(selectedDay)}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.daysScroll}
+            >
+              {DAYS.map((day, i) => {
+                const { wd, d } = formatShortDay(day);
+                const isSelected =
+                  day.toDateString() === selectedDay.toDateString();
+                return (
+                  <Pressable
+                    key={i}
+                    onPress={() => setSelectedDay(day)}
+                    style={[
+                      styles.dayPill,
+                      isSelected && styles.dayPillSelected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dayWd,
+                        isSelected && styles.dayTextSelected,
+                      ]}
+                    >
+                      {wd}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.dayD,
+                        isSelected && styles.dayTextSelected,
+                      ]}
+                    >
+                      {d}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {/* Heures */}
+          <View style={styles.hoursRow}>
+            <View style={styles.hourBlock}>
+              <Text style={styles.subtitle}>Début</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="08:00"
+                keyboardType="numeric"
+                maxLength={5}
+                value={heureDebut}
+                onChangeText={(v) => {
+                  setHeureDebut(formatTimeInput(v));
+                  setErreur("");
+                }}
+              />
+            </View>
+            <View style={styles.hourSeparator}>
+              <Text style={styles.hourArrow}>→</Text>
+            </View>
+            <View style={styles.hourBlock}>
+              <Text style={styles.subtitle}>Fin</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="09:00"
+                keyboardType="numeric"
+                maxLength={5}
+                value={heureFin}
+                onChangeText={(v) => {
+                  setHeureFin(formatTimeInput(v));
+                  setErreur("");
+                }}
+              />
+            </View>
+          </View>
+
+          {/* Points */}
+          <View>
+            <Text style={styles.subtitle}>Points attribués</Text>
+            <SelectorButtons onChange={setPoint} value={point} />
+          </View>
+
+          {/* Bouton ajouter */}
+          <Pressable
+            onPress={addTask}
+            style={({ pressed }) => [
+              styles.bouton_add_task,
+              { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
+            ]}
+          >
+            <Text style={styles.bouton_text}>Ajouter la tâche</Text>
+          </Pressable>
+        </ScrollView>
+
+        {/* Toast erreur */}
+        {erreur ? (
+          <Animated.View style={[styles.toast, { opacity: fadeAnim }]}>
+            <Text style={styles.toastText}>⚠️ {erreur}</Text>
+          </Animated.View>
+        ) : null}
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
