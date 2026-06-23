@@ -33,7 +33,10 @@ app.use("/user", userRouter);
 app.use("/reward", rewardRouter);
 app.use("/task", taskRouter);
 
-// Keep-alive MongoDB — ping toutes les 4 minutes pour garder le pool actif
+// Route health check (utilisée par le self-ping)
+app.get("/health", (req, res) => res.json({ status: "ok" }));
+
+// Keep-alive MongoDB — garde le pool de connexions actif
 setInterval(
   async () => {
     try {
@@ -44,5 +47,21 @@ setInterval(
   },
   4 * 60 * 1000,
 );
+
+// Keep-alive backend — empêche Railway de mettre le service en veille
+const BACKEND_URL = process.env.RAILWAY_PUBLIC_DOMAIN
+  ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}/health`
+  : null;
+
+if (BACKEND_URL) {
+  setInterval(
+    async () => {
+      try {
+        await fetch(BACKEND_URL);
+      } catch (e) {}
+    },
+    4 * 60 * 1000,
+  );
+}
 
 module.exports = app;
