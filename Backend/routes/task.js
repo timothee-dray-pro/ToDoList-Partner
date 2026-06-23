@@ -23,38 +23,26 @@ router.post("/add-task", async (req, res) => {
     const { name, points, heureDebut, heureFin } = req.body;
 
     if (!token || !name || !points || !heureDebut || !heureFin) {
-      return res.json({
-        result: false,
-        error: "Missing fields",
-      });
+      return res.json({ result: false, error: "Missing fields" });
     }
 
     const user = await User.findOne({ token });
+    if (!user) return res.json({ result: false, error: "Invalid token" });
 
-    if (!user) {
-      return res.json({
-        result: false,
-        error: "Invalid token",
-      });
+    // ISO direct — la date complète vient du front
+    const debut = new Date(heureDebut);
+    const fin = new Date(heureFin);
+
+    if (isNaN(debut.getTime()) || isNaN(fin.getTime())) {
+      return res.json({ result: false, error: "Invalid date format" });
     }
 
-    // conversion heure -> date complète
-    const debut = buildDateFromTime(heureDebut);
-    const fin = buildDateFromTime(heureFin);
-
-    // logique
     if (debut >= fin) {
-      return res.json({
-        result: false,
-        error: "Invalid time range",
-      });
+      return res.json({ result: false, error: "Invalid time range" });
     }
 
     if (points <= 0) {
-      return res.json({
-        result: false,
-        error: "Points must be > 0",
-      });
+      return res.json({ result: false, error: "Points must be > 0" });
     }
 
     const task = new Task({
@@ -79,10 +67,7 @@ router.post("/add-task", async (req, res) => {
       },
     });
   } catch (err) {
-    res.json({
-      result: false,
-      error: err.message,
-    });
+    res.json({ result: false, error: err.message });
   }
 });
 

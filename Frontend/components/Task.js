@@ -23,6 +23,7 @@ export default function Task({
   heureFin,
   duree = 1,
   isNarrow = false,
+  isPending = false,
   onError,
 }) {
   const [checked, setChecked] = useState(valid);
@@ -53,6 +54,7 @@ export default function Task({
   const isValidTime = (time) => /^([01]\d|2[0-3]):([0-5]\d)$/.test(time);
 
   const Check = async () => {
+    if (isPending) return;
     setChecked(!checked);
     const pointsRes = await AddPoints(checked ? 0 - point : point);
     if (!pointsRes.result) {

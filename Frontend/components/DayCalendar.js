@@ -13,13 +13,11 @@ const dureeEnHeures = (debut, fin) => {
   return (new Date(fin) - new Date(debut)) / (1000 * 60 * 60);
 };
 
-// Retourne "YYYY-MM-DD" en UTC pour comparer les dates
 const toLocalDateString = (isoString) => {
   const d = new Date(isoString);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-// Formate une date locale pour l'affichage du header (ex: "Lundi 23 juin")
 const formatDayHeader = (date) => {
   return date.toLocaleDateString("fr-FR", {
     weekday: "long",
@@ -28,37 +26,33 @@ const formatDayHeader = (date) => {
   });
 };
 
-// Formate une date en "YYYY-MM-DD" en UTC pour la comparer aux tâches
 const dateToLocalString = (date) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
 export default function DayCalendar({ taches = [], onError }) {
-  // Aujourd'hui comme date de départ
   const today = useMemo(() => {
     const d = new Date();
-    // On garde juste l'année/mois/jour local, on remet les heures à 0
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
   }, []);
 
   const [selectedDate, setSelectedDate] = useState(today);
 
-  // Navigation — on ne peut pas aller au futur
   const goToPreviousDay = () => {
     const prev = new Date(selectedDate);
-    prev.setDate(prev.getDate() - 1); // setDate local
+    prev.setDate(prev.getDate() - 1);
     setSelectedDate(prev);
   };
 
   const goToNextDay = () => {
     const next = new Date(selectedDate);
-    next.setDate(next.getDate() + 1); // setDate local, pas setUTCDate
-    if (next <= today) setSelectedDate(next);
+    next.setDate(next.getDate() + 1);
+    setSelectedDate(next);
   };
 
   const isToday = dateToLocalString(selectedDate) === dateToLocalString(today);
+  const isFuture = selectedDate > today;
 
-  // Filtre les tâches du jour sélectionné (comparaison en UTC)
   const tachesduJour = useMemo(() => {
     const selectedStr = dateToLocalString(selectedDate);
     return taches.filter(
@@ -66,7 +60,6 @@ export default function DayCalendar({ taches = [], onError }) {
     );
   }, [taches, selectedDate]);
 
-  // Bornes horaires du jour
   const { startHour, endHour } = useMemo(() => {
     if (tachesduJour.length === 0) return { startHour: 8, endHour: 18 };
     const start = Math.floor(
@@ -106,21 +99,28 @@ export default function DayCalendar({ taches = [], onError }) {
         </Pressable>
 
         <View style={styles.navCenter}>
-          <Text style={styles.navDate}>{formatDayHeader(selectedDate)}</Text>
+          <Text style={styles.navDate}>
+            {formatDayHeader(selectedDate).charAt(0).toUpperCase() +
+              formatDayHeader(selectedDate).slice(1)}
+          </Text>
           {isToday && <Text style={styles.navToday}>Aujourd'hui</Text>}
+          {isFuture && <Text style={styles.navFuture}>À venir</Text>}
         </View>
 
-        {/* Flèche droite grisée si aujourd'hui */}
-        <Pressable
-          onPress={goToNextDay}
-          style={[styles.navBtn, isToday && styles.navBtnDisabled]}
-          disabled={isToday}
-        >
-          <Text style={[styles.navArrow, isToday && styles.navArrowDisabled]}>
-            ›
-          </Text>
+        <Pressable onPress={goToNextDay} style={styles.navBtn}>
+          <Text style={styles.navArrow}>›</Text>
         </Pressable>
       </View>
+
+      {/* Bandeau "en attente" pour les jours futurs */}
+      {isFuture && (
+        <View style={styles.futureBanner}>
+          <Text style={styles.futureBannerText}>
+            ⏳ Ces tâches sont en attente — elles ne peuvent pas être cochées
+            avant leur jour.
+          </Text>
+        </View>
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -128,11 +128,14 @@ export default function DayCalendar({ taches = [], onError }) {
       >
         {tachesduJour.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>Aucune tâche ce jour 🎉</Text>
+            <Text style={styles.emptyText}>
+              {isFuture
+                ? "Aucune tâche prévue ce jour 📅"
+                : "Aucune tâche ce jour 🎉"}
+            </Text>
           </View>
         ) : (
           <View style={{ flexDirection: "row" }}>
-            {/* Labels d'heures */}
             <View style={{ width: 46 }}>
               {hours.map((hour) => (
                 <View
@@ -146,7 +149,6 @@ export default function DayCalendar({ taches = [], onError }) {
               ))}
             </View>
 
-            {/* Zone des tâches */}
             <View style={[styles.tasksZone, { height: totalHeight }]}>
               {hours.map((hour) => (
                 <View
@@ -177,6 +179,7 @@ export default function DayCalendar({ taches = [], onError }) {
                     heureDebut={tache.heureDebut}
                     heureFin={tache.heureFin}
                     duree={dureeEnHeures(tache.heureDebut, tache.heureFin)}
+                    isPending={isFuture}
                     onError={onError}
                   />
                 </View>
@@ -208,16 +211,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  navBtnDisabled: {
-    backgroundColor: "#f5f5f5",
-  },
   navArrow: {
     fontSize: 22,
     color: "#7F77DD",
     lineHeight: 26,
-  },
-  navArrowDisabled: {
-    color: "#cccccc",
   },
   navCenter: {
     alignItems: "center",
@@ -226,13 +223,30 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     color: "#2d2a4a",
-    textTransform: "capitalize",
   },
   navToday: {
     fontSize: 11,
     color: "#7F77DD",
     fontWeight: "500",
     marginTop: 2,
+  },
+  navFuture: {
+    fontSize: 11,
+    color: "#F59E0B",
+    fontWeight: "500",
+    marginTop: 2,
+  },
+  futureBanner: {
+    backgroundColor: "#FEF3C7",
+    borderBottomWidth: 1,
+    borderBottomColor: "#FDE68A",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  futureBannerText: {
+    fontSize: 12,
+    color: "#92400E",
+    textAlign: "center",
   },
   content: {
     paddingHorizontal: 12,

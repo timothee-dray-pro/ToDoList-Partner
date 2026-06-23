@@ -118,12 +118,7 @@ export function TaskProvider({ children }) {
 
   const UpdateToken = (newToken) => setToken(newToken);
 
-  const AddTask = async (
-    name,
-    points,
-    heureDebut = "10:00",
-    heureFin = "11:00",
-  ) => {
+  const AddTask = async (name, points, heureDebut, heureFin) => {
     try {
       const res = await fetch(`${url}/task/add-task`, {
         method: "POST",
