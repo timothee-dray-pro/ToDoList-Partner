@@ -173,33 +173,10 @@ export function TaskProvider({ children }) {
 
   const UpdateTaskById = async (id, name, heureDebut, heureFin) => {
     try {
-      // on récupère la tâche actuelle pour conserver son JOUR d'origine
-      const tacheActuelle = taches.find((t) => t.id === id);
-      if (!tacheActuelle) {
-        return { result: false, msg: "Tâche introuvable." };
-      }
-
-      // "HH:MM" -> ISO, en repartant du jour existant de la tâche.
-      // setHours (heure locale du téléphone) : le jour suit le fuseau de l'utilisateur.
-      const buildISO = (baseISO, time) => {
-        const [h, m] = time.split(":").map(Number);
-        const d = new Date(baseISO);
-        d.setHours(h, m, 0, 0);
-        return d.toISOString();
-      };
-
-      const isoDebut = buildISO(tacheActuelle.heureDebut, heureDebut);
-      const isoFin = buildISO(tacheActuelle.heureFin, heureFin);
-
       const res = await fetchRetry(`${url}/task/update-task`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({
-          id,
-          name,
-          heureDebut: isoDebut,
-          heureFin: isoFin,
-        }),
+        body: JSON.stringify({ id, name, heureDebut, heureFin }),
       });
       const data = await res.json();
       if (data.result) {

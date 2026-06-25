@@ -112,7 +112,24 @@ export default function Task({
       setEditError("L'heure de fin doit être après l'heure de début.");
       return;
     }
-    const res = await UpdateTaskById(id, newTitle.trim(), newDebut, newFin);
+
+    // Conversion "HH:MM" -> ISO, même méthode que addTask (setUTCHours),
+    // en repartant du jour d'origine de la tâche.
+    const [hD, mD] = newDebut.split(":").map(Number);
+    const [hF, mF] = newFin.split(":").map(Number);
+
+    const debutISO = new Date(heureDebut);
+    debutISO.setUTCHours(hD, mD, 0, 0);
+
+    const finISO = new Date(heureFin);
+    finISO.setUTCHours(hF, mF, 0, 0);
+
+    const res = await UpdateTaskById(
+      id,
+      newTitle.trim(),
+      debutISO.toISOString(),
+      finISO.toISOString(),
+    );
     if (!res.result) {
       setEditError(res.msg);
       return;
