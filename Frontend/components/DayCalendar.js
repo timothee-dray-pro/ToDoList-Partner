@@ -55,6 +55,14 @@ export default function DayCalendar({ taches = [], onError }) {
 
   const tachesduJour = useMemo(() => {
     const selectedStr = dateToLocalString(selectedDate);
+    console.log(
+      "FILTRE:",
+      taches.map((t) => ({
+        raw: t.heureDebut,
+        calculé: toLocalDateString(t.heureDebut),
+        cible: selectedStr,
+      })),
+    );
     return taches.filter(
       (t) => toLocalDateString(t.heureDebut) === selectedStr,
     );

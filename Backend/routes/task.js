@@ -4,19 +4,6 @@ const router = express.Router();
 const Task = require("../models/Task");
 const User = require("../models/User");
 
-const buildDateFromTime = (time) => {
-  const [hours, minutes] = time.split(":");
-
-  const date = new Date();
-
-  date.setUTCHours(Number(hours));
-  date.setUTCMinutes(Number(minutes));
-  date.setUTCSeconds(0);
-  date.setUTCMilliseconds(0);
-
-  return date;
-};
-
 router.post("/add-task", async (req, res) => {
   try {
     const token = req.headers.authorization;
@@ -316,12 +303,12 @@ router.put("/update-task", async (req, res) => {
       });
     }
 
-    // heures : on reconstruit les dates seulement si fournies
+    // heures : on reçoit des ISO complets, on les stocke tels quels
     let debut = task.heureDebut;
     let fin = task.heureFin;
 
-    if (heureDebut !== undefined) debut = buildDateFromTime(heureDebut);
-    if (heureFin !== undefined) fin = buildDateFromTime(heureFin);
+    if (heureDebut !== undefined) debut = new Date(heureDebut);
+    if (heureFin !== undefined) fin = new Date(heureFin);
 
     if (debut >= fin) {
       return res.json({

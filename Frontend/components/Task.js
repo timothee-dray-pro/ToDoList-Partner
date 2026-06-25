@@ -58,6 +58,7 @@ export default function Task({
     setChecked(!checked);
     const pointsRes = await AddPoints(checked ? 0 - point : point);
     if (!pointsRes.result) {
+      console.log("1");
       setChecked(checked);
       onError?.(pointsRes.msg);
       return;

@@ -2,6 +2,7 @@
   "expo": {
     "name": "DuoList",
     "slug": "ToDoListCarmen",
+    "owner": "toupie",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,7 +17,10 @@
       "icon": "./assets/icon.png",
       "bundleIdentifier": "com.toupie.duolist",
       "supportsTablet": false,
-      "buildNumber": "1"
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -42,8 +46,6 @@
     "updates": {
       "url": "https://u.expo.dev/120890b5-20a9-4fb3-9880-699537ee0eb1"
     },
-    "plugins": [
-      "@react-native-community/datetimepicker"
-    ]
+    "plugins": ["@react-native-community/datetimepicker"]
   }
 }

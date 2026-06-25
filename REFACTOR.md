@@ -7,3 +7,10 @@ Organiser mes fichier routes : chaque fonction doivent etre au bon endroit et tr
 Corriger les erreurs si le token est pas le bon
 Rendre plus beau le header du calendrier
 mettre a jour le taskcontext, avoir un usercontext etc...
+
+Validation tache de la veille
+Finit quand l'utilisateur pourra enregistrer ces nouvelles taches et valide celle de son partenaire,
+finit aussi quand l'autre utilisateur recevra une notification a chaque nouvelle tache (optionnel)
+
+Chat en direct (facultatif)
+Skeleton

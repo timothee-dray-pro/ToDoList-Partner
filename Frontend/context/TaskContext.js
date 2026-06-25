@@ -3,6 +3,28 @@ import { createContext, useContext, useState, useEffect, useRef } from "react";
 const TaskContext = createContext();
 const url = process.env.EXPO_PUBLIC_URL_BACKEND;
 
+// Wrapper autour de fetch : réessaie en cas d'échec réseau ou de réponse 5xx
+// (utile sur React Native où les "Network request failed" sont parfois aléatoires,
+// et pour absorber un cold start Railway).
+const fetchRetry = async (input, init, retries = 2, delay = 1500) => {
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await fetch(input, init);
+      if (res.status >= 500 && i < retries) {
+        await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      if (i < retries) {
+        await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+      throw err;
+    }
+  }
+};
+
 const translateError = (error) => {
   const errors = {
     "Missing fields": "Tous les champs sont obligatoires.",
@@ -43,7 +65,6 @@ export function TaskProvider({ children }) {
   const [mailPartenaire, setMailPartenaire] = useState("");
   const [rewardPartenaire, setRewardPartenaire] = useState([]);
 
-  // Empêche loadData de tourner en parallèle si token change rapidement
   const isLoadingRef = useRef(false);
 
   useEffect(() => {
@@ -52,40 +73,33 @@ export function TaskProvider({ children }) {
 
     const loadData = async () => {
       isLoadingRef.current = true;
+      const authHeaders = { headers: { authorization: token } };
       try {
-        // Tous les appels en parallèle — au lieu de séquentiels
-        const [userRes, tasksRes, rewardsRes, partnerRewardsRes, partnerRes] =
-          await Promise.all([
-            fetch(`${url}/user/get-user`, {
-              headers: { authorization: token },
-            }),
-            fetch(`${url}/task/get-tasks`, {
-              headers: { authorization: token },
-            }),
-            fetch(`${url}/reward/get-rewards`, {
-              headers: { authorization: token },
-            }),
-            fetch(`${url}/reward/get-rewards-partenaire`, {
-              headers: { authorization: token },
-            }),
-            fetch(`${url}/user/get-partenaire`, {
-              headers: { authorization: token },
-            }),
-          ]);
+        // Appels séquentiels : évite les "Network request failed" aléatoires
+        // causés par plusieurs requêtes HTTPS concurrentes sur React Native.
+        const userRes = await fetchRetry(`${url}/user/get-user`, authHeaders);
+        const userData = await userRes.json();
 
-        const [
-          userData,
-          tasksData,
-          rewardsData,
-          partnerRewardsData,
-          partnerData,
-        ] = await Promise.all([
-          userRes.json(),
-          tasksRes.json(),
-          rewardsRes.json(),
-          partnerRewardsRes.json(),
-          partnerRes.json(),
-        ]);
+        const tasksRes = await fetchRetry(`${url}/task/get-tasks`, authHeaders);
+        const tasksData = await tasksRes.json();
+
+        const rewardsRes = await fetchRetry(
+          `${url}/reward/get-rewards`,
+          authHeaders,
+        );
+        const rewardsData = await rewardsRes.json();
+
+        const partnerRewardsRes = await fetchRetry(
+          `${url}/reward/get-rewards-partenaire`,
+          authHeaders,
+        );
+        const partnerRewardsData = await partnerRewardsRes.json();
+
+        const partnerRes = await fetchRetry(
+          `${url}/user/get-partenaire`,
+          authHeaders,
+        );
+        const partnerData = await partnerRes.json();
 
         if (userData.result) {
           setPrenom(userData.user.name);
@@ -120,7 +134,7 @@ export function TaskProvider({ children }) {
 
   const AddTask = async (name, points, heureDebut, heureFin) => {
     try {
-      const res = await fetch(`${url}/task/add-task`, {
+      const res = await fetchRetry(`${url}/task/add-task`, {
         method: "POST",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ name, points, heureDebut, heureFin }),
@@ -138,7 +152,7 @@ export function TaskProvider({ children }) {
 
   const UpdateTask = async (id) => {
     try {
-      const res = await fetch(`${url}/task/toggle-task-valid`, {
+      const res = await fetchRetry(`${url}/task/toggle-task-valid`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ id }),
@@ -151,17 +165,41 @@ export function TaskProvider({ children }) {
         return { result: true, msg: "" };
       }
       return { result: false, msg: translateError(data.error) };
-    } catch {
+    } catch (err) {
+      console.log("UpdateTask error:", err.message, err);
       return { result: false, msg: "Impossible de contacter le serveur." };
     }
   };
 
   const UpdateTaskById = async (id, name, heureDebut, heureFin) => {
     try {
-      const res = await fetch(`${url}/task/update-task`, {
+      // on récupère la tâche actuelle pour conserver son JOUR d'origine
+      const tacheActuelle = taches.find((t) => t.id === id);
+      if (!tacheActuelle) {
+        return { result: false, msg: "Tâche introuvable." };
+      }
+
+      // "HH:MM" -> ISO, en repartant du jour existant de la tâche.
+      // setHours (heure locale du téléphone) : le jour suit le fuseau de l'utilisateur.
+      const buildISO = (baseISO, time) => {
+        const [h, m] = time.split(":").map(Number);
+        const d = new Date(baseISO);
+        d.setHours(h, m, 0, 0);
+        return d.toISOString();
+      };
+
+      const isoDebut = buildISO(tacheActuelle.heureDebut, heureDebut);
+      const isoFin = buildISO(tacheActuelle.heureFin, heureFin);
+
+      const res = await fetchRetry(`${url}/task/update-task`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id, name, heureDebut, heureFin }),
+        body: JSON.stringify({
+          id,
+          name,
+          heureDebut: isoDebut,
+          heureFin: isoFin,
+        }),
       });
       const data = await res.json();
       if (data.result) {
@@ -187,7 +225,7 @@ export function TaskProvider({ children }) {
 
   const DeleteTaskById = async (id) => {
     try {
-      const res = await fetch(`${url}/task/delete-task`, {
+      const res = await fetchRetry(`${url}/task/delete-task`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ id }),
@@ -207,7 +245,7 @@ export function TaskProvider({ children }) {
     const temp = points;
     setPoints((prev) => prev + point);
     try {
-      const res = await fetch(`${url}/user/update-points`, {
+      const res = await fetchRetry(`${url}/user/update-points`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ points: point }),
@@ -224,7 +262,7 @@ export function TaskProvider({ children }) {
 
   const UpdateName = async (new_name) => {
     try {
-      const res = await fetch(`${url}/user/update-name`, {
+      const res = await fetchRetry(`${url}/user/update-name`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ new_name }),
@@ -242,7 +280,7 @@ export function TaskProvider({ children }) {
 
   const UpdateMail = async (new_mail) => {
     try {
-      const res = await fetch(`${url}/user/update-mail`, {
+      const res = await fetchRetry(`${url}/user/update-mail`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ new_mail }),
@@ -260,7 +298,7 @@ export function TaskProvider({ children }) {
 
   const UpdatePassword = async (old_password, new_password) => {
     try {
-      const res = await fetch(`${url}/user/update-password`, {
+      const res = await fetchRetry(`${url}/user/update-password`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ old_password, new_password }),
@@ -275,7 +313,7 @@ export function TaskProvider({ children }) {
 
   const GetPartner = async () => {
     try {
-      const res = await fetch(`${url}/user/get-partenaire`, {
+      const res = await fetchRetry(`${url}/user/get-partenaire`, {
         headers: { authorization: token },
       });
       const data = await res.json();
@@ -303,7 +341,7 @@ export function TaskProvider({ children }) {
 
   const ChangePartner = async (mail) => {
     try {
-      const res = await fetch(`${url}/user/change-partenaire`, {
+      const res = await fetchRetry(`${url}/user/change-partenaire`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ mail }),
@@ -312,19 +350,17 @@ export function TaskProvider({ children }) {
       if (!data.result)
         return { result: false, msg: translateError(data.error) };
 
-      // Refresh partenaire + rewards en parallèle
-      const [partnerRes, rewardsRes] = await Promise.all([
-        fetch(`${url}/user/get-partenaire`, {
-          headers: { authorization: token },
-        }),
-        fetch(`${url}/reward/get-rewards-partenaire`, {
-          headers: { authorization: token },
-        }),
-      ]);
-      const [partnerData, rewardsData] = await Promise.all([
-        partnerRes.json(),
-        rewardsRes.json(),
-      ]);
+      // Appels séquentiels ici aussi, même raison que dans loadData.
+      const partnerRes = await fetchRetry(`${url}/user/get-partenaire`, {
+        headers: { authorization: token },
+      });
+      const partnerData = await partnerRes.json();
+
+      const rewardsRes = await fetchRetry(
+        `${url}/reward/get-rewards-partenaire`,
+        { headers: { authorization: token } },
+      );
+      const rewardsData = await rewardsRes.json();
 
       if (partnerData.result && partnerData.partenaire) {
         setPrenomPartenaire(partnerData.partenaire.name);
@@ -341,7 +377,7 @@ export function TaskProvider({ children }) {
 
   const AddReward = async (name, emoji = "🎁", points) => {
     try {
-      const res = await fetch(`${url}/reward/add-reward`, {
+      const res = await fetchRetry(`${url}/reward/add-reward`, {
         method: "POST",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ name, emoji, points }),
@@ -359,7 +395,7 @@ export function TaskProvider({ children }) {
 
   const EditReward = async (id, name, emoji, points) => {
     try {
-      const res = await fetch(`${url}/reward/edit-reward`, {
+      const res = await fetchRetry(`${url}/reward/edit-reward`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ id, name, emoji, points }),
@@ -377,7 +413,7 @@ export function TaskProvider({ children }) {
 
   const DeleteReward = async (id) => {
     try {
-      const res = await fetch(`${url}/reward/delete-reward`, {
+      const res = await fetchRetry(`${url}/reward/delete-reward`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json", authorization: token },
         body: JSON.stringify({ id }),
