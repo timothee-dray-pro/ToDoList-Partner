@@ -4,14 +4,14 @@ import {
   View,
   Text,
   TextInput,
-  Animated,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import SelectorButtons from "../../components/SelectorButtons";
 import { useTasks } from "../../context/TaskContext";
+import { useToast } from "../../context/ToastContext";
 
 const generateDays = () => {
   const days = [];
@@ -55,50 +55,32 @@ export default function AddTask({ navigation }) {
   const [selectedDay, setSelectedDay] = useState(DAYS[0]);
   const [heureDebut, setHeureDebut] = useState("");
   const [heureFin, setHeureFin] = useState("");
-  const [erreur, setErreur] = useState("");
   const { AddTask, token } = useTasks();
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const { showToast } = useToast();
 
   useEffect(() => {
     if (!token) navigation.replace("Authentification");
   }, [token]);
 
-  const showError = (msg) => {
-    setErreur(msg);
-    Animated.sequence([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.delay(3000),
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start(() => setErreur(""));
-  };
-
   const addTask = async () => {
     if (name === "") {
-      showError("Le nom de la tâche est obligatoire.");
+      showToast("Le nom de la tâche est obligatoire.");
       return;
     }
     if (name.length > 20) {
-      showError("Le nom de la tâche ne peut pas dépasser 20 caractères.");
+      showToast("Le nom de la tâche ne peut pas dépasser 20 caractères.");
       return;
     }
     if (!isValidTime(heureDebut)) {
-      showError("Heure de début invalide (format HH:MM).");
+      showToast("Heure de début invalide (format HH:MM).");
       return;
     }
     if (!isValidTime(heureFin)) {
-      showError("Heure de fin invalide (format HH:MM).");
+      showToast("Heure de fin invalide (format HH:MM).");
       return;
     }
     if (heureDebut >= heureFin) {
-      showError("L'heure de fin doit être après l'heure de début.");
+      showToast("L'heure de fin doit être après l'heure de début.");
       return;
     }
 
@@ -119,10 +101,14 @@ export default function AddTask({ navigation }) {
     );
 
     if (!res.result) {
-      showError(res.msg);
+      showToast(res.msg);
       return;
     }
 
+    showToast("Tâche ajoutée avec succès !", {
+      type: "success",
+      duration: 2000,
+    });
     navigation.navigate("Tabs");
   };
 
@@ -156,10 +142,7 @@ export default function AddTask({ navigation }) {
             <TextInput
               style={styles.input}
               placeholder="Ex: Faire la lessive..."
-              onChangeText={(e) => {
-                setName(e);
-                setErreur("");
-              }}
+              onChangeText={setName}
               value={name}
               maxLength={20}
             />
@@ -221,10 +204,7 @@ export default function AddTask({ navigation }) {
                 keyboardType="numeric"
                 maxLength={5}
                 value={heureDebut}
-                onChangeText={(v) => {
-                  setHeureDebut(formatTimeInput(v));
-                  setErreur("");
-                }}
+                onChangeText={(v) => setHeureDebut(formatTimeInput(v))}
               />
             </View>
             <View style={styles.hourSeparator}>
@@ -238,10 +218,7 @@ export default function AddTask({ navigation }) {
                 keyboardType="numeric"
                 maxLength={5}
                 value={heureFin}
-                onChangeText={(v) => {
-                  setHeureFin(formatTimeInput(v));
-                  setErreur("");
-                }}
+                onChangeText={(v) => setHeureFin(formatTimeInput(v))}
               />
             </View>
           </View>
@@ -263,13 +240,6 @@ export default function AddTask({ navigation }) {
             <Text style={styles.bouton_text}>Ajouter la tâche</Text>
           </Pressable>
         </ScrollView>
-
-        {/* Toast erreur */}
-        {erreur ? (
-          <Animated.View style={[styles.toast, { opacity: fadeAnim }]}>
-            <Text style={styles.toastText}>⚠️ {erreur}</Text>
-          </Animated.View>
-        ) : null}
       </View>
     </KeyboardAvoidingView>
   );
@@ -377,24 +347,5 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     backgroundColor: "white",
-  },
-  toast: {
-    position: "absolute",
-    bottom: 30,
-    left: 20,
-    right: 20,
-    backgroundColor: "#FCEBEB",
-    borderWidth: 1,
-    borderColor: "#F09595",
-    borderRadius: 12,
-    padding: 12,
-    zIndex: 99,
-    alignItems: "center",
-  },
-  toastText: {
-    color: "#A32D2D",
-    fontSize: 14,
-    fontWeight: "500",
-    textAlign: "center",
   },
 });

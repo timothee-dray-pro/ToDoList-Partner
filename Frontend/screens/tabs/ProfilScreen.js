@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import { useTasks } from "../../context/TaskContext";
+import { useToast } from "../../context/ToastContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function Profil({ navigation }) {
@@ -25,7 +26,6 @@ export default function Profil({ navigation }) {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordError, setPasswordError] = useState("");
 
   const {
     taches,
@@ -41,47 +41,102 @@ export default function Profil({ navigation }) {
     UpdateMail,
     UpdatePassword,
   } = useTasks();
+  const { showToast } = useToast();
 
   useEffect(() => {
     if (!token) navigation.replace("Authentification");
   }, [token]);
 
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   const Partenaire = async () => {
-    if (!mailNewPartenaire.trim()) return;
-    await ChangePartner(mailNewPartenaire);
+    if (!mailNewPartenaire.trim()) {
+      showToast("Veuillez entrer l'email de votre partenaire.");
+      return;
+    }
+    if (!emailRegex.test(mailNewPartenaire.trim())) {
+      showToast("L'adresse email n'est pas valide.");
+      return;
+    }
+
+    const res = await ChangePartner(mailNewPartenaire);
+    if (res && res.result === false) {
+      showToast(res.msg ?? "Impossible d'ajouter ce partenaire.");
+      return;
+    }
+
     setModalPartenaire(false);
     setMailNewPartenaire("");
+    showToast("Partenaire mis à jour !", { type: "success", duration: 2000 });
   };
 
   const HandleUpdatePrenom = async () => {
-    if (!newPrenom.trim()) return;
-    await UpdateName(newPrenom);
+    if (!newPrenom.trim()) {
+      showToast("Le prénom ne peut pas être vide.");
+      return;
+    }
+    if (newPrenom.length > 30) {
+      showToast("Le prénom ne peut pas dépasser 30 caractères.");
+      return;
+    }
+
+    const res = await UpdateName(newPrenom);
+    if (res && res.result === false) {
+      showToast(res.msg ?? "Impossible de modifier le prénom.");
+      return;
+    }
+
     setModalPrenom(false);
     setNewPrenom("");
+    showToast("Prénom mis à jour !", { type: "success", duration: 2000 });
   };
 
   const HandleUpdateMail = async () => {
-    if (!newMail.trim()) return;
-    await UpdateMail(newMail);
+    if (!newMail.trim()) {
+      showToast("L'email ne peut pas être vide.");
+      return;
+    }
+    if (!emailRegex.test(newMail.trim())) {
+      showToast("L'adresse email n'est pas valide.");
+      return;
+    }
+
+    const res = await UpdateMail(newMail);
+    if (res && res.result === false) {
+      showToast(res.msg ?? "Impossible de modifier l'email.");
+      return;
+    }
+
     setModalMail(false);
     setNewMail("");
+    showToast("Email mis à jour !", { type: "success", duration: 2000 });
   };
 
   const HandleUpdatePassword = async () => {
-    setPasswordError("");
     if (!oldPassword.trim()) {
-      setPasswordError("Veuillez entrer votre ancien mot de passe.");
+      showToast("Veuillez entrer votre ancien mot de passe.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      showToast("Le nouveau mot de passe doit contenir au moins 8 caractères.");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError("Les nouveaux mots de passe ne correspondent pas.");
+      showToast("Les nouveaux mots de passe ne correspondent pas.");
       return;
     }
-    await UpdatePassword(oldPassword, newPassword);
+
+    const res = await UpdatePassword(oldPassword, newPassword);
+    if (res && res.result === false) {
+      showToast(res.msg ?? "Impossible de modifier le mot de passe.");
+      return;
+    }
+
     setModalPassword(false);
     setOldPassword("");
     setNewPassword("");
     setConfirmPassword("");
+    showToast("Mot de passe mis à jour !", { type: "success", duration: 2000 });
   };
 
   const logout = async () => {
@@ -204,6 +259,7 @@ export default function Profil({ navigation }) {
                 onChangeText={setNewPrenom}
                 placeholder="Nouveau prénom"
                 autoCapitalize="words"
+                maxLength={30}
                 style={styles.popupInput}
               />
               <Pressable
@@ -282,10 +338,7 @@ export default function Profil({ navigation }) {
               />
               <TextInput
                 value={newPassword}
-                onChangeText={(v) => {
-                  setNewPassword(v);
-                  setPasswordError("");
-                }}
+                onChangeText={setNewPassword}
                 placeholder="Nouveau mot de passe"
                 secureTextEntry
                 autoCapitalize="none"
@@ -294,19 +347,13 @@ export default function Profil({ navigation }) {
               />
               <TextInput
                 value={confirmPassword}
-                onChangeText={(v) => {
-                  setConfirmPassword(v);
-                  setPasswordError("");
-                }}
+                onChangeText={setConfirmPassword}
                 placeholder="Confirmer le nouveau mot de passe"
                 secureTextEntry
                 autoCapitalize="none"
                 autoCorrect={false}
                 style={styles.popupInput}
               />
-              {passwordError ? (
-                <Text style={styles.errorText}>{passwordError}</Text>
-              ) : null}
               <Pressable
                 onPress={HandleUpdatePassword}
                 style={({ pressed }) => [
@@ -321,7 +368,6 @@ export default function Profil({ navigation }) {
               <Pressable
                 onPress={() => {
                   setModalPassword(false);
-                  setPasswordError("");
                   setOldPassword("");
                   setNewPassword("");
                   setConfirmPassword("");
@@ -611,10 +657,5 @@ const styles = StyleSheet.create({
     color: "#999",
     fontSize: 13,
     marginTop: 4,
-  },
-  errorText: {
-    color: "#E24B4A",
-    fontSize: 12,
-    textAlign: "center",
   },
 });

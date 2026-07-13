@@ -2,23 +2,22 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View, Text, TextInput } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useTasks } from "../../context/TaskContext";
+import { useToast } from "../../context/ToastContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const url = process.env.EXPO_PUBLIC_URL_BACKEND;
 
 export default function Signin({ navigation }) {
   const { UpdateToken } = useTasks();
+  const { showToast } = useToast();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
 
   const SigninRequest = async () => {
-    setError("");
-
     // Vérification champs vides
     if (!email.trim() || !password.trim()) {
-      setError("Tous les champs sont obligatoires.");
+      showToast("Tous les champs sont obligatoires.");
       return;
     }
 
@@ -42,17 +41,17 @@ export default function Signin({ navigation }) {
         navigation.replace("Tabs");
       } else {
         if (data.error === "Missing fields") {
-          setError("Tous les champs sont obligatoires.");
+          showToast("Tous les champs sont obligatoires.");
         } else if (data.error === "User not found") {
-          setError("Aucun compte trouvé avec cet email.");
+          showToast("Aucun compte trouvé avec cet email.");
         } else if (data.error === "Wrong password") {
-          setError("Mot de passe incorrect.");
+          showToast("Mot de passe incorrect.");
         } else {
-          setError("Une erreur est survenue, réessaie plus tard.");
+          showToast("Une erreur est survenue, réessaie plus tard.");
         }
       }
     } catch (err) {
-      setError("Impossible de contacter le serveur, vérifie ta connexion.");
+      showToast("Impossible de contacter le serveur, vérifie ta connexion.");
     }
   };
 
@@ -79,10 +78,7 @@ export default function Signin({ navigation }) {
           <Text style={styles.text}>Email</Text>
           <TextInput
             value={email}
-            onChangeText={(v) => {
-              setEmail(v);
-              setError("");
-            }}
+            onChangeText={setEmail}
             style={styles.input}
             placeholder="ton@email.com"
             keyboardType="email-address"
@@ -96,10 +92,7 @@ export default function Signin({ navigation }) {
           <Text style={styles.text}>Mot de passe</Text>
           <TextInput
             value={password}
-            onChangeText={(v) => {
-              setPassword(v);
-              setError("");
-            }}
+            onChangeText={setPassword}
             style={styles.input}
             secureTextEntry={true}
             placeholder="••••••••"
@@ -114,8 +107,6 @@ export default function Signin({ navigation }) {
             Mot de passe oublié ?
           </Text>
         </View>
-
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         <Pressable
           onPress={SigninRequest}
@@ -180,10 +171,5 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 20,
     fontWeight: "600",
-  },
-  errorText: {
-    color: "#E24B4A",
-    fontSize: 14,
-    textAlign: "center",
   },
 });
