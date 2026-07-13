@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View, Text, TextInput } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useTasks } from "../../context/TaskContext";
+import { useToast } from "../../context/ToastContext";
 import { useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -8,16 +9,14 @@ const url = process.env.EXPO_PUBLIC_URL_BACKEND;
 
 export default function Signup({ navigation }) {
   const { UpdateToken } = useTasks();
+  const { showToast } = useToast();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
 
   const SignupRequest = async () => {
-    setError("");
-
     // Vérification champs vides
     if (
       !name.trim() ||
@@ -25,52 +24,52 @@ export default function Signup({ navigation }) {
       !password.trim() ||
       !confirmPassword.trim()
     ) {
-      setError("Tous les champs sont obligatoires.");
+      showToast("Tous les champs sont obligatoires.");
       return;
     }
 
     // Limites de caractères
     if (name.length > 30) {
-      setError("Le prénom ne peut pas dépasser 30 caractères.");
+      showToast("Le prénom ne peut pas dépasser 30 caractères.");
       return;
     }
     if (email.length > 100) {
-      setError("L'email ne peut pas dépasser 100 caractères.");
+      showToast("L'email ne peut pas dépasser 100 caractères.");
       return;
     }
 
     // Format email basique
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      setError("L'adresse email n'est pas valide.");
+      showToast("L'adresse email n'est pas valide.");
       return;
     }
 
     // Normes mot de passe
     if (password.length < 8) {
-      setError("Le mot de passe doit contenir au moins 8 caractères.");
+      showToast("Le mot de passe doit contenir au moins 8 caractères.");
       return;
     }
     if (password.length > 64) {
-      setError("Le mot de passe ne peut pas dépasser 64 caractères.");
+      showToast("Le mot de passe ne peut pas dépasser 64 caractères.");
       return;
     }
     if (!/[A-Z]/.test(password)) {
-      setError("Le mot de passe doit contenir au moins une majuscule.");
+      showToast("Le mot de passe doit contenir au moins une majuscule.");
       return;
     }
     if (!/[0-9]/.test(password)) {
-      setError("Le mot de passe doit contenir au moins un chiffre.");
+      showToast("Le mot de passe doit contenir au moins un chiffre.");
       return;
     }
     if (!/[!@#$%^&*(),.?":{}|<>_\-\\/[\]`~]/.test(password)) {
-      setError("Le mot de passe doit contenir au moins un caractère spécial.");
+      showToast("Le mot de passe doit contenir au moins un caractère spécial.");
       return;
     }
 
     // Confirmation mot de passe
     if (password !== confirmPassword) {
-      setError("Les mots de passe ne correspondent pas.");
+      showToast("Les mots de passe ne correspondent pas.");
       return;
     }
 
@@ -96,15 +95,15 @@ export default function Signup({ navigation }) {
       } else {
         // Messages d'erreur de l'API traduits
         if (data.error === "User already exists") {
-          setError("Un compte existe déjà avec cet email.");
+          showToast("Un compte existe déjà avec cet email.");
         } else if (data.error === "Missing fields") {
-          setError("Tous les champs sont obligatoires.");
+          showToast("Tous les champs sont obligatoires.");
         } else {
-          setError("Une erreur est survenue, réessaie plus tard.");
+          showToast("Une erreur est survenue, réessaie plus tard.");
         }
       }
     } catch (err) {
-      setError("Impossible de contacter le serveur, vérifie ta connexion.");
+      showToast("Impossible de contacter le serveur, vérifie ta connexion.");
     }
   };
 
@@ -133,10 +132,7 @@ export default function Signup({ navigation }) {
             style={styles.input}
             placeholder="Léa"
             value={name}
-            onChangeText={(v) => {
-              setName(v);
-              setError("");
-            }}
+            onChangeText={setName}
             maxLength={30}
             autoCapitalize="words"
           />
@@ -148,10 +144,7 @@ export default function Signup({ navigation }) {
             style={styles.input}
             placeholder="ton@email.com"
             value={email}
-            onChangeText={(v) => {
-              setEmail(v);
-              setError("");
-            }}
+            onChangeText={setEmail}
             keyboardType="email-address"
             autoCorrect={false}
             autoCapitalize="none"
@@ -165,10 +158,7 @@ export default function Signup({ navigation }) {
             style={styles.input}
             placeholder="••••••••"
             value={password}
-            onChangeText={(v) => {
-              setPassword(v);
-              setError("");
-            }}
+            onChangeText={setPassword}
             secureTextEntry={true}
             autoCapitalize="none"
             autoCorrect={false}
@@ -182,18 +172,13 @@ export default function Signup({ navigation }) {
             style={styles.input}
             placeholder="••••••••"
             value={confirmPassword}
-            onChangeText={(v) => {
-              setConfirmPassword(v);
-              setError("");
-            }}
+            onChangeText={setConfirmPassword}
             secureTextEntry={true}
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={64}
           />
         </View>
-
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         <Pressable
           onPress={SignupRequest}
@@ -260,10 +245,5 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 20,
     fontWeight: "600",
-  },
-  errorText: {
-    color: "#E24B4A",
-    fontSize: 14,
-    textAlign: "center",
   },
 });

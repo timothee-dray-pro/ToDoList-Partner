@@ -1,39 +1,16 @@
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  Text,
-  Animated /* Animated : animations mess err */,
-} from "react-native";
+import { Pressable, StyleSheet, View, Text } from "react-native";
 import DayCalendar from "../../components/DayCalendar";
-import { useEffect, useState, useRef } from "react";
+import { useEffect } from "react";
 import { useTasks } from "../../context/TaskContext";
+import { useToast } from "../../context/ToastContext";
 
 export default function HomeScreen({ navigation }) {
   const { taches, token, prenom } = useTasks();
-  const [errorMsg, setErrorMsg] = useState("");
-  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const { showToast } = useToast();
 
   useEffect(() => {
     if (!token) navigation.replace("Authentification");
   }, [token]);
-
-  const showError = (msg) => {
-    setErrorMsg(msg);
-    Animated.sequence([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.delay(3000),
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start(() => setErrorMsg(""));
-  };
 
   return (
     <View style={{ flex: 1 }}>
@@ -67,17 +44,9 @@ export default function HomeScreen({ navigation }) {
       </Pressable>
 
       {/* Calendrier : place les tâches du contexte par heure */}
-      {/* Calendrier */}
       <View style={{ flex: 1 }}>
-        <DayCalendar taches={taches} onError={showError} />
+        <DayCalendar taches={taches} onError={showToast} />
       </View>
-
-      {/* Toast erreur */}
-      {errorMsg ? (
-        <Animated.View style={[styles.toast, { opacity: fadeAnim }]}>
-          <Text style={styles.toastText}>⚠️ {errorMsg}</Text>
-        </Animated.View>
-      ) : null}
     </View>
   );
 }
@@ -112,24 +81,5 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     alignItems: "center",
     justifyContent: "center",
-  },
-  toast: {
-    position: "absolute",
-    bottom: 30,
-    left: 20,
-    right: 20,
-    backgroundColor: "#FCEBEB",
-    borderWidth: 1,
-    borderColor: "#F09595",
-    borderRadius: 12,
-    padding: 12,
-    zIndex: 99,
-    alignItems: "center",
-  },
-  toastText: {
-    color: "#A32D2D",
-    fontSize: 14,
-    fontWeight: "500",
-    textAlign: "center",
   },
 });
