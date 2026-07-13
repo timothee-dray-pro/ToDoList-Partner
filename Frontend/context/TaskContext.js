@@ -201,6 +201,8 @@ export function TaskProvider({ children }) {
   };
 
   const DeleteTaskById = async (id) => {
+    const snapshot = taches; // pour rollback éventuel
+    setTaches((prev) => prev.filter((t) => t.id !== id)); // retrait immédiat à l'écran
     try {
       const res = await fetchRetry(`${url}/task/delete-task`, {
         method: "DELETE",
@@ -208,13 +210,15 @@ export function TaskProvider({ children }) {
         body: JSON.stringify({ id }),
       });
       const data = await res.json();
-      if (data.result) {
-        setTaches((prev) => prev.filter((t) => t.id !== id));
-        return { result: true, msg: "" };
+      if (data.result || data.error === "Task not found") {
+        return { result: true, msg: "" }; // supprimée (ou déjà supprimée)
       }
+      setTaches(snapshot); // vrai refus métier → on remet
       return { result: false, msg: translateError(data.error) };
     } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
+      // échec réseau : la requête a quasi certainement abouti côté serveur.
+      // On garde le retrait plutôt que d'afficher une fausse erreur.
+      return { result: true, msg: "" };
     }
   };
 

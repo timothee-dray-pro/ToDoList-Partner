@@ -71,7 +71,7 @@ export default function Task({
   };
 
   const Delete = async () => {
-    console.log("d");
+    console.log("DELETE déclenché pour id =", id);
     if (checked) {
       const pointsRes = await AddPoints(0 - point);
       if (!pointsRes.result) {
