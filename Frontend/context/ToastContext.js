@@ -1,32 +1,37 @@
 import { createContext, useContext, useRef, useState } from "react";
-import { Animated, Text, StyleSheet } from "react-native";
+import { Animated, StyleSheet } from "react-native";
+import { COLORS, RADIUS, SPACING, AppText } from "../components/ui";
 
 const ToastContext = createContext(null);
 
-// Styles selon le type de toast (personnalisable / extensible facilement)
+const DUREE_PAR_DEFAUT = 3000;
+const DUREE_FADE_IN = 300;
+const DUREE_FADE_OUT = 400;
+
+// Couleurs reprises du thème pour rester cohérent avec le reste de l'app
 const TOAST_STYLES = {
   error: {
-    background: "#FCEBEB",
-    border: "#F09595",
-    text: "#A32D2D",
+    background: COLORS.dangerBackground,
+    border: COLORS.dangerBorder,
+    text: COLORS.dangerText,
     icon: "⚠️",
   },
   success: {
-    background: "#E8F8EE",
-    border: "#8FD8A8",
-    text: "#1E7A3C",
+    background: COLORS.successBackground,
+    border: COLORS.successBorder,
+    text: COLORS.successText,
     icon: "✅",
   },
   warning: {
-    background: "#FFF6E5",
-    border: "#F5C875",
-    text: "#8A5B00",
+    background: COLORS.warningBackground,
+    border: COLORS.warningBorder,
+    text: COLORS.warningText,
     icon: "⚠️",
   },
   info: {
-    background: "#EEEDFE",
-    border: "#9992e5",
-    text: "#4B4699",
+    background: COLORS.primaryLight,
+    border: COLORS.primary,
+    text: COLORS.primaryDark,
     icon: "ℹ️",
   },
 };
@@ -34,31 +39,38 @@ const TOAST_STYLES = {
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null); // { message, type }
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const timeoutRef = useRef(null);
+  // Garde une référence à l'animation en cours pour pouvoir la stopper si un
+  // nouveau toast arrive avant la fin du précédent (sinon le callback de l'ancien
+  // venait effacer le nouveau toast en plein affichage).
+  const animationRef = useRef(null);
 
   const showToast = (message, options = {}) => {
-    const { type = "error", duration = 3000 } = options;
+    const { type = "error", duration = DUREE_PAR_DEFAUT } = options;
 
-    // Si un toast est déjà affiché, on annule son timer avant d'en relancer un
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
+    animationRef.current?.stop();
 
     setToast({ message, type });
+    fadeAnim.setValue(0);
 
-    Animated.sequence([
+    animationRef.current = Animated.sequence([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 300,
+        duration: DUREE_FADE_IN,
         useNativeDriver: true,
       }),
       Animated.delay(duration),
       Animated.timing(fadeAnim, {
         toValue: 0,
-        duration: 400,
+        duration: DUREE_FADE_OUT,
         useNativeDriver: true,
       }),
-    ]).start(() => setToast(null));
+    ]);
+
+    // "finished" est false si l'animation a été interrompue par un nouveau toast :
+    // dans ce cas on ne vide surtout pas le state, le toast suivant est déjà affiché.
+    animationRef.current.start(({ finished }) => {
+      if (finished) setToast(null);
+    });
   };
 
   const currentStyle = toast
@@ -80,9 +92,9 @@ export function ToastProvider({ children }) {
           ]}
           pointerEvents="none"
         >
-          <Text style={[styles.toastText, { color: currentStyle.text }]}>
+          <AppText style={[styles.toastText, { color: currentStyle.text }]}>
             {currentStyle.icon} {toast.message}
-          </Text>
+          </AppText>
         </Animated.View>
       ) : null}
     </ToastContext.Provider>
@@ -103,12 +115,12 @@ export function useToast() {
 const styles = StyleSheet.create({
   toast: {
     position: "absolute",
-    bottom: 30,
-    left: 20,
-    right: 20,
+    bottom: SPACING.xl,
+    left: SPACING.lg,
+    right: SPACING.lg,
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
     zIndex: 99,
     alignItems: "center",
   },

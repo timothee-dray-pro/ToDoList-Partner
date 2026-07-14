@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, View, Text } from "react-native";
+import { StyleSheet, View } from "react-native";
 import TitleBar from "../../components/TitleBar";
 import { useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
+import { COLORS, RADIUS, SPACING, AppText, Button } from "../../components/ui";
 
 export default function Authentification({ navigation }) {
   const { updateToken } = useTasks();
@@ -32,47 +33,38 @@ export default function Authentification({ navigation }) {
     <View style={{ flex: 1 }}>
       <View style={styles.header}>
         <View style={styles.emoji}>
-          <Text style={{ fontSize: 40 }}>👩‍❤️‍👨</Text>
+          <AppText style={styles.emojiChar}>👩‍❤️‍👨</AppText>
         </View>
-        <Text style={{ color: "white", fontSize: 35, fontWeight: 600 }}>
+
+        <AppText variant="title" onDark style={styles.appName}>
           Duolist
-        </Text>
-        <View style={styles.text}>
-          <Text
-            style={{ textAlign: "center", color: "#dddbf6", fontWeight: 500 }}
-          >
-            Organisez vos tâches, gagnes des points, récoltez des récompenses.
-          </Text>
+        </AppText>
+
+        <View style={styles.tagline}>
+          <AppText variant="body" onDark style={styles.taglineText}>
+            Organisez vos tâches, gagnez des points, récoltez des récompenses.
+          </AppText>
         </View>
       </View>
-      <View style={styles.contenair}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.bouton,
-            {
-              backgroundColor: pressed ? "#bbb8b8" : "#ffffff",
-            },
-          ]}
+
+      <View style={styles.body}>
+        <Button
+          label="Se connecter"
           onPress={() => navigation.push("Signin")}
-        >
-          <Text style={{ fontSize: 20, fontWeight: 700 }}>Se connecter</Text>
-        </Pressable>
+          variant="primary"
+          style={styles.button}
+        />
 
         <TitleBar>
-          <Text>Ou</Text>
+          <AppText variant="caption">Ou</AppText>
         </TitleBar>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.bouton,
-            {
-              backgroundColor: pressed ? "#bbb8b8" : "#ffffff",
-            },
-          ]}
+        <Button
+          label="Créer un compte"
           onPress={() => navigation.push("Signup")}
-        >
-          <Text style={{ fontSize: 20, fontWeight: 700 }}>Créer un compte</Text>
-        </Pressable>
+          variant="secondary"
+          style={styles.button}
+        />
       </View>
     </View>
   );
@@ -82,45 +74,43 @@ const styles = StyleSheet.create({
   header: {
     width: "100%",
     height: 328,
-    backgroundColor: "#7F77DD",
+    backgroundColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
+    gap: SPACING.md,
   },
-
   emoji: {
-    backgroundColor: "#9992e4",
-    borderRadius: 70,
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: RADIUS.round,
     height: 90,
     width: 90,
     alignItems: "center",
-    paddingTop: "3%",
+    justifyContent: "center",
   },
-
-  text: {
-    width: "50%",
+  emojiChar: {
+    fontSize: 40,
   },
-
-  contenair: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+  appName: {
+    fontSize: 35,
+  },
+  tagline: {
+    width: "60%",
+  },
+  taglineText: {
+    textAlign: "center",
+  },
+  body: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: SPACING.xl,
+    borderTopRightRadius: SPACING.xl,
     marginTop: -38,
     paddingTop: 170,
-
+    paddingHorizontal: SPACING.xl,
     alignItems: "center",
-    justifyContent: "center",
-    gap: 20,
+    gap: SPACING.lg,
     flex: 1,
   },
-
-  bouton: {
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 12,
-    width: "80%",
-    borderColor: "#000",
-    borderWidth: 1,
-    borderRadius: 13,
+  button: {
+    width: "100%",
   },
 });

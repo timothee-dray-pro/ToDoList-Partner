@@ -1,12 +1,6 @@
 import { useMemo, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  Text,
-  TextInput,
-  Modal,
-} from "react-native";
+import { Pressable, StyleSheet, View, Text } from "react-native";
+import { COLORS, RADIUS, FormModal, TextField } from "./ui";
 
 export default function Selector({
   onChange,
@@ -30,73 +24,61 @@ export default function Selector({
     return toutesLesOptions;
   }, [values, optionsAjoutees, valueDeparture]);
 
+  const fermerModal = () => {
+    setModal(false);
+    setNewOptionLabel("");
+  };
+
   const ajouterOption = () => {
     const optionSaisie = newOptionLabel.trim();
 
     if (!optionSaisie) return;
     if (optionsAffichees.includes(optionSaisie)) {
-      setModal(false);
-      setNewOptionLabel("");
+      fermerModal();
       return;
     }
 
     setOptionsAjoutees((prev) => [...prev, optionSaisie]);
     onChange(optionSaisie);
-    setModal(false);
-    setNewOptionLabel("");
+    fermerModal();
   };
 
   return (
     <View style={styles.body}>
-      {/* Modal native — s'affiche toujours en premier plan */}
-      <Modal
+      <FormModal
         visible={modal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setModal(false)}
+        title="Ajouter un choix"
+        onClose={fermerModal}
+        onSubmit={ajouterOption}
+        submitLabel="+ Ajouter"
       >
-        <View style={styles.overlay}>
-          <View style={styles.popup}>
-            <Text style={styles.popupTitle}>Ajouter un choix</Text>
-            <TextInput
-              value={newOptionLabel}
-              onChangeText={setNewOptionLabel}
-              placeholder="Entrez le nouveau choix"
-              style={styles.popupInput}
-            />
-            <Pressable
-              onPress={ajouterOption}
-              style={({ pressed }) => [
-                styles.bouton,
-                { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-              ]}
-            >
-              <Text style={{ fontSize: 17, fontWeight: "600" }}>+ Ajouter</Text>
-            </Pressable>
-            <Pressable onPress={() => setModal(false)}>
-              <Text style={styles.annuler}>Annuler</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+        <TextField
+          value={newOptionLabel}
+          onChangeText={setNewOptionLabel}
+          placeholder="Entrez le nouveau choix"
+        />
+      </FormModal>
 
-      {optionsAffichees.map((option, key) => (
-        <Pressable
-          key={key}
-          onPress={() => onChange(option)}
-          style={
-            valueDeparture === option
-              ? styles.bouton_point_true
-              : styles.bouton_point_false
-          }
-        >
-          <Text style={styles.bouton_text}>{option}</Text>
-        </Pressable>
-      ))}
+      {optionsAffichees.map((option, key) => {
+        const isSelected = valueDeparture === option;
+
+        return (
+          <Pressable
+            key={key}
+            onPress={() => onChange(option)}
+            style={[styles.pill, isSelected && styles.pillSelected]}
+          >
+            <Text style={styles.pillText}>{option}</Text>
+          </Pressable>
+        );
+      })}
 
       {add && (
-        <Pressable onPress={() => setModal(true)} style={styles.boutonPlus}>
-          <Text style={styles.bouton_text}>+</Text>
+        <Pressable
+          onPress={() => setModal(true)}
+          style={[styles.pill, styles.pillAdd]}
+        >
+          <Text style={styles.pillText}>+</Text>
         </Pressable>
       )}
     </View>
@@ -106,80 +88,28 @@ export default function Selector({
 const styles = StyleSheet.create({
   body: {
     flexDirection: "row",
-    gap: 5.2,
+    gap: 6,
     flexWrap: "wrap",
     flex: 1,
   },
-  bouton_text: {
-    fontSize: 17,
-    color: "black",
-  },
-  bouton_point_true: {
-    backgroundColor: "#eeedfe",
+  pill: {
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: COLORS.background,
     borderWidth: 1,
-    borderColor: "#b7b1ee",
-    borderRadius: 8,
-    padding: 9.3,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    padding: 9,
   },
-  bouton_point_false: {
-    backgroundColor: "#f2f2f2",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#d5d4ce",
-    borderRadius: 8,
-    padding: 9.3,
+  pillSelected: {
+    backgroundColor: COLORS.primaryLight,
+    borderColor: COLORS.primary,
   },
-  boutonPlus: {
-    backgroundColor: "#f2f2f2",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#d5d4ce",
+  pillAdd: {
     borderStyle: "dashed",
-    borderRadius: 8,
-    padding: 9.3,
   },
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  popup: {
-    width: 280,
-    padding: 20,
-    backgroundColor: "white",
-    borderRadius: 12,
-    gap: 12,
-  },
-  popupTitle: {
-    fontSize: 16,
-    fontWeight: "500",
-    color: "#333",
-  },
-  popupInput: {
-    backgroundColor: "#f2f2f2",
-    borderWidth: 1,
-    borderColor: "#cfcfcd",
-    borderRadius: 12,
-    padding: 10,
-    fontSize: 14,
-  },
-  bouton: {
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 10,
-    borderColor: "#d2d2d2",
-    borderWidth: 1,
-    borderRadius: 8,
-  },
-  annuler: {
-    textAlign: "center",
-    color: "#999",
-    fontSize: 13,
-    marginTop: 4,
+  pillText: {
+    fontSize: 17,
+    color: COLORS.text,
   },
 });

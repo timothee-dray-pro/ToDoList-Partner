@@ -1,19 +1,26 @@
-import { Pressable, StyleSheet, View, Text, TextInput } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
 import { useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { postJSON } from "../../services/api";
-import { isValidEmail, getPasswordError } from "../../utils/validators";
+import { apiRequest, ENDPOINTS } from "../../services/taskApi";
+import {
+  isValidEmail,
+  getPasswordError,
+  MOT_DE_PASSE_LONGUEUR_MAX,
+} from "../../utils/validators";
+import {
+  COLORS,
+  SPACING,
+  AppText,
+  Button,
+  TextField,
+  ScreenHeader,
+} from "../../components/ui";
 
 const NOM_LONGUEUR_MAX = 30;
 const EMAIL_LONGUEUR_MAX = 100;
-
-const MESSAGES_ERREUR_API = {
-  "User already exists": "Un compte existe déjà avec cet email.",
-  "Missing fields": "Tous les champs sont obligatoires.",
-};
 
 // Regroupe toutes les vérifications du formulaire d'inscription.
 // Renvoie un message d'erreur (string) si un champ est invalide, sinon null.
@@ -54,6 +61,7 @@ export default function Signup({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const signupRequest = async () => {
     const erreur = validateSignupForm({
@@ -67,41 +75,34 @@ export default function Signup({ navigation }) {
       return;
     }
 
-    const { networkError, data } = await postJSON("/user/signup", {
+    setIsLoading(true);
+
+    // Pas de token à ce stade : signup est une route publique
+    const res = await apiRequest("POST", ENDPOINTS.signup, "", {
       name: name.trim(),
       mail: email.trim(),
       password,
     });
 
-    if (networkError) {
-      showToast("Impossible de contacter le serveur, vérifie ta connexion.");
+    setIsLoading(false);
+
+    if (!res.result) {
+      showToast(res.msg);
       return;
     }
 
-    if (!data.result) {
-      showToast(
-        MESSAGES_ERREUR_API[data.error] ??
-          "Une erreur est survenue, réessaie plus tard.",
-      );
-      return;
-    }
-
-    await updateToken(data.token);
-    await AsyncStorage.setItem("token", data.token);
+    await updateToken(res.data.token);
+    await AsyncStorage.setItem("token", res.data.token);
     navigation.replace("Tabs");
   };
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()}>
-          <Text style={{ color: "#dddbf6" }}>{"< Retour"}</Text>
-        </Pressable>
-        <Text style={styles.title}>Créer un compte</Text>
-        <Text style={{ color: "#dddbf6" }}>
-          Rejoins ton partenaire sur Duolist
-        </Text>
-      </View>
+      <ScreenHeader
+        title="Créer un compte"
+        subtitle="Rejoins ton partenaire sur Duolist"
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAwareScrollView
         contentContainerStyle={styles.body}
@@ -110,78 +111,61 @@ export default function Signup({ navigation }) {
         enableOnAndroid={true}
         extraScrollHeight={20}
       >
-        <View>
-          <Text style={styles.text}>Prénom</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Léa"
-            value={name}
-            onChangeText={setName}
-            maxLength={NOM_LONGUEUR_MAX}
-            autoCapitalize="words"
-          />
-        </View>
+        <TextField
+          label="Prénom"
+          placeholder="Léa"
+          value={name}
+          onChangeText={setName}
+          maxLength={NOM_LONGUEUR_MAX}
+          autoCapitalize="words"
+        />
 
-        <View>
-          <Text style={styles.text}>Email</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="ton@email.com"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCorrect={false}
-            autoCapitalize="none"
-            maxLength={EMAIL_LONGUEUR_MAX}
-          />
-        </View>
+        <TextField
+          label="Email"
+          placeholder="ton@email.com"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCorrect={false}
+          autoCapitalize="none"
+          maxLength={EMAIL_LONGUEUR_MAX}
+        />
 
-        <View>
-          <Text style={styles.text}>Mot de passe</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="••••••••"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={true}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={64}
-          />
-        </View>
+        <TextField
+          label="Mot de passe"
+          placeholder="••••••••"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={MOT_DE_PASSE_LONGUEUR_MAX}
+        />
 
-        <View>
-          <Text style={styles.text}>Confirmer votre mot de passe</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="••••••••"
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            secureTextEntry={true}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={64}
-          />
-        </View>
+        <TextField
+          label="Confirmer votre mot de passe"
+          placeholder="••••••••"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={MOT_DE_PASSE_LONGUEUR_MAX}
+        />
 
-        <Pressable
+        <Button
+          label="Créer mon compte"
           onPress={signupRequest}
-          style={({ pressed }) => [
-            styles.bouton,
-            { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-          ]}
-        >
-          <Text style={{ fontSize: 20, fontWeight: "700" }}>
-            Créer mon compte
-          </Text>
-        </Pressable>
+          variant="primary"
+          loading={isLoading}
+        />
 
-        <View style={{ flexDirection: "row", justifyContent: "center" }}>
-          <Text>Déjà un compte ? </Text>
+        <View style={styles.footer}>
+          <AppText variant="body">Déjà un compte ? </AppText>
           <Pressable onPress={() => navigation.push("Signin")}>
-            <Text style={{ color: "#8b83df", fontWeight: "600" }}>
+            <AppText variant="body" style={styles.link}>
               Se connecter
-            </Text>
+            </AppText>
           </Pressable>
         </View>
       </KeyboardAwareScrollView>
@@ -190,44 +174,18 @@ export default function Signup({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    height: 150,
-    backgroundColor: "#7F77DD",
-    paddingLeft: 30,
-    paddingBottom: 20,
-    justifyContent: "flex-end",
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: "500",
-    color: "white",
-    marginTop: 15,
-  },
   body: {
-    marginTop: "8%",
-    padding: 30,
-    gap: 20,
+    padding: SPACING.xl,
+    paddingTop: SPACING.xl,
+    gap: SPACING.lg,
     paddingBottom: 60,
   },
-  input: {
-    backgroundColor: "white",
-    borderWidth: 1,
-    borderColor: "#cfcfcd",
-    borderRadius: 12,
-    padding: 15,
-    height: 55,
-    fontSize: 20,
-  },
-  bouton: {
-    alignItems: "center",
+  footer: {
+    flexDirection: "row",
     justifyContent: "center",
-    padding: 12,
-    borderColor: "#000",
-    borderWidth: 1,
-    borderRadius: 13,
   },
-  text: {
-    fontSize: 20,
+  link: {
+    color: COLORS.primary,
     fontWeight: "600",
   },
 });

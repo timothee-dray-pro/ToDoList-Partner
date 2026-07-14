@@ -1,20 +1,54 @@
 import { useEffect, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  Text,
-  ScrollView,
-  Modal,
-  TextInput,
-} from "react-native";
+import { Pressable, StyleSheet, View, ScrollView } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
-import { isValidEmail, getPasswordError } from "../../utils/validators";
+import {
+  isValidEmail,
+  getPasswordError,
+  MOT_DE_PASSE_LONGUEUR_MAX,
+} from "../../utils/validators";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  COLORS,
+  RADIUS,
+  SPACING,
+  AppText,
+  Badge,
+  Button,
+  Card,
+  FormModal,
+  TextField,
+} from "../../components/ui";
 
-export default function Profil({ navigation }) {
+const PRENOM_LONGUEUR_MAX = 30;
+
+// Une ligne d'information du bloc "Mes informations" (prénom, email, mot de passe)
+function ChampProfil({ emoji, label, value, onEdit, style }) {
+  return (
+    <View style={[styles.champ, style]}>
+      <View style={styles.champLeft}>
+        <View style={styles.champEmoji}>
+          <AppText style={styles.champEmojiChar}>{emoji}</AppText>
+        </View>
+        <View>
+          <AppText variant="body" style={styles.champLabel}>
+            {label}
+          </AppText>
+          <AppText variant="caption">{value}</AppText>
+        </View>
+      </View>
+
+      <Pressable onPress={onEdit} hitSlop={8}>
+        <AppText variant="label" style={styles.lienModifier}>
+          Modifier
+        </AppText>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function ProfilScreen({ navigation }) {
   const [modalPartenaire, setModalPartenaire] = useState(false);
   const [modalPrenom, setModalPrenom] = useState(false);
   const [modalMail, setModalMail] = useState(false);
@@ -29,7 +63,6 @@ export default function Profil({ navigation }) {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   const {
-    taches,
     token,
     updateToken,
     prenom,
@@ -48,17 +81,19 @@ export default function Profil({ navigation }) {
     if (!token) navigation.replace("Authentification");
   }, [token]);
 
-  const Partenaire = async () => {
-    if (!mailNewPartenaire.trim()) {
+  const handleChangePartner = async () => {
+    const mailSaisi = mailNewPartenaire.trim();
+
+    if (!mailSaisi) {
       showToast("Veuillez entrer l'email de votre partenaire.");
       return;
     }
-    if (!isValidEmail(mailNewPartenaire.trim())) {
+    if (!isValidEmail(mailSaisi)) {
       showToast("L'adresse email n'est pas valide.");
       return;
     }
 
-    const res = await changePartner(mailNewPartenaire);
+    const res = await changePartner(mailSaisi);
     if (res && res.result === false) {
       showToast(res.msg ?? "Impossible d'ajouter ce partenaire.");
       return;
@@ -69,13 +104,15 @@ export default function Profil({ navigation }) {
     showToast("Partenaire mis à jour !", { type: "success", duration: 2000 });
   };
 
-  const HandleUpdatePrenom = async () => {
+  const handleUpdatePrenom = async () => {
     if (!newPrenom.trim()) {
       showToast("Le prénom ne peut pas être vide.");
       return;
     }
-    if (newPrenom.length > 30) {
-      showToast("Le prénom ne peut pas dépasser 30 caractères.");
+    if (newPrenom.length > PRENOM_LONGUEUR_MAX) {
+      showToast(
+        `Le prénom ne peut pas dépasser ${PRENOM_LONGUEUR_MAX} caractères.`,
+      );
       return;
     }
 
@@ -86,41 +123,51 @@ export default function Profil({ navigation }) {
     }
 
     setModalPrenom(false);
-    setNewPrenom("");
     showToast("Prénom mis à jour !", { type: "success", duration: 2000 });
   };
 
-  const HandleUpdateMail = async () => {
-    if (!newMail.trim()) {
+  const handleUpdateMail = async () => {
+    const mailSaisi = newMail.trim();
+
+    if (!mailSaisi) {
       showToast("L'email ne peut pas être vide.");
       return;
     }
-    if (!isValidEmail(newMail.trim())) {
+    if (!isValidEmail(mailSaisi)) {
       showToast("L'adresse email n'est pas valide.");
       return;
     }
 
-    const res = await updateMail(newMail);
+    const res = await updateMail(mailSaisi);
     if (res && res.result === false) {
       showToast(res.msg ?? "Impossible de modifier l'email.");
       return;
     }
 
     setModalMail(false);
-    setNewMail("");
     showToast("Email mis à jour !", { type: "success", duration: 2000 });
   };
 
-  const HandleUpdatePassword = async () => {
+  const fermerModalPassword = () => {
+    setModalPassword(false);
+    setOldPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+  };
+
+  const handleUpdatePassword = async () => {
     if (!oldPassword.trim()) {
       showToast("Veuillez entrer votre ancien mot de passe.");
       return;
     }
+
+    // Même règle qu'à l'inscription (majuscule, chiffre, caractère spécial...)
     const erreurMotDePasse = getPasswordError(newPassword);
     if (erreurMotDePasse) {
       showToast(erreurMotDePasse);
       return;
     }
+
     if (newPassword !== confirmPassword) {
       showToast("Les nouveaux mots de passe ne correspondent pas.");
       return;
@@ -132,10 +179,7 @@ export default function Profil({ navigation }) {
       return;
     }
 
-    setModalPassword(false);
-    setOldPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
+    fermerModalPassword();
     showToast("Mot de passe mis à jour !", { type: "success", duration: 2000 });
   };
 
@@ -145,20 +189,26 @@ export default function Profil({ navigation }) {
     navigation.replace("Authentification");
   };
 
+  const prenomCapitalise = prenom
+    ? prenom[0].toUpperCase() + prenom.slice(1)
+    : "";
+
   return (
     <View style={{ flex: 1 }}>
       <View style={styles.header}>
-        <View style={styles.header_contenair}>
-          <View style={styles.pdp}>
-            <Text style={{ color: "white", fontSize: 30 }}>
+        <View style={styles.headerRow}>
+          <View style={styles.avatar}>
+            <AppText variant="title" onDark style={styles.avatarChar}>
               {prenom?.[0]?.toUpperCase() ?? ""}
-            </Text>
+            </AppText>
           </View>
           <View>
-            <Text style={{ color: "white", fontSize: 20, fontWeight: 500 }}>
-              {prenom?.[0]?.toUpperCase() + prenom?.slice(1)}
-            </Text>
-            <Text style={{ color: "#e1dfdf" }}>{mail}</Text>
+            <AppText variant="heading" onDark>
+              {prenomCapitalise}
+            </AppText>
+            <AppText variant="body" onDark>
+              {mail}
+            </AppText>
           </View>
         </View>
       </View>
@@ -166,345 +216,181 @@ export default function Profil({ navigation }) {
       <ScrollView
         showsVerticalScrollIndicator={false}
         style={styles.body}
-        contentContainerStyle={{ paddingBottom: 50 }}
+        contentContainerStyle={styles.bodyContent}
       >
-        <View style={styles.categorie}>
-          <Text style={styles.subtitle}>MES INFORMATIONS</Text>
-          <View style={styles.contenair}>
-            {/* PRÉNOM */}
-            <View
-              style={[
-                styles.champ,
-                { borderBottomWidth: 1, borderColor: "#e5e4e3" },
-              ]}
-            >
-              <View style={styles.left_side_champ}>
-                <View style={styles.emoji}>
-                  <Text style={styles.emoji_char}>✒️</Text>
-                </View>
-                <View>
-                  <Text style={styles.title_champ}>Prénom</Text>
-                  <Text style={styles.content_champ}>{prenom}</Text>
-                </View>
-              </View>
-              <Pressable
-                onPress={() => {
-                  setNewPrenom(prenom);
-                  setModalPrenom(true);
-                }}
-              >
-                <Text style={styles.modifier_bouton}>Modifier</Text>
-              </Pressable>
-            </View>
+        {/* Mes informations */}
+        <View style={styles.section}>
+          <AppText variant="label">MES INFORMATIONS</AppText>
 
-            {/* EMAIL */}
-            <View style={styles.champ}>
-              <View style={styles.left_side_champ}>
-                <View style={styles.emoji}>
-                  <Text style={styles.emoji_char}>＠</Text>
-                </View>
-                <View>
-                  <Text style={styles.title_champ}>Email</Text>
-                  <Text style={styles.content_champ}>{mail}</Text>
-                </View>
-              </View>
-              <Pressable
-                onPress={() => {
-                  setNewMail(mail);
-                  setModalMail(true);
-                }}
-              >
-                <Text style={styles.modifier_bouton}>Modifier</Text>
-              </Pressable>
-            </View>
-
-            {/* MOT DE PASSE */}
-            <View
-              style={[
-                styles.champ,
-                { borderTopWidth: 1, borderColor: "#e5e4e3" },
-              ]}
-            >
-              <View style={styles.left_side_champ}>
-                <View style={styles.emoji}>
-                  <Text style={styles.emoji_char}>🔒</Text>
-                </View>
-                <View>
-                  <Text style={styles.title_champ}>Mot de passe</Text>
-                  <Text style={styles.content_champ}>••••••••</Text>
-                </View>
-              </View>
-              <Pressable
-                onPress={() => {
-                  setModalPassword(true);
-                }}
-              >
-                <Text style={styles.modifier_bouton}>Modifier</Text>
-              </Pressable>
-            </View>
-          </View>
+          <Card padded={false}>
+            <ChampProfil
+              emoji="✒️"
+              label="Prénom"
+              value={prenom}
+              style={styles.champBordered}
+              onEdit={() => {
+                setNewPrenom(prenom);
+                setModalPrenom(true);
+              }}
+            />
+            <ChampProfil
+              emoji="＠"
+              label="Email"
+              value={mail}
+              style={styles.champBordered}
+              onEdit={() => {
+                setNewMail(mail);
+                setModalMail(true);
+              }}
+            />
+            <ChampProfil
+              emoji="🔒"
+              label="Mot de passe"
+              value="••••••••"
+              onEdit={() => setModalPassword(true)}
+            />
+          </Card>
         </View>
 
-        {/* MODAL PRÉNOM */}
-        <Modal
-          visible={modalPrenom}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setModalPrenom(false)}
-        >
-          <View style={styles.overlay}>
-            <View style={styles.popup}>
-              <Text style={styles.popupTitle}>Modifier le prénom</Text>
-              <TextInput
-                value={newPrenom}
-                onChangeText={setNewPrenom}
-                placeholder="Nouveau prénom"
-                autoCapitalize="words"
-                maxLength={30}
-                style={styles.popupInput}
-              />
-              <Pressable
-                onPress={HandleUpdatePrenom}
-                style={({ pressed }) => [
-                  styles.bouton,
-                  { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-                ]}
-              >
-                <Text style={{ fontSize: 17, fontWeight: "600" }}>
-                  Enregistrer
-                </Text>
-              </Pressable>
-              <Pressable onPress={() => setModalPrenom(false)}>
-                <Text style={styles.annuler}>Annuler</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
+        {/* Mon partenaire */}
+        <View style={styles.section}>
+          <AppText variant="label">MON PARTENAIRE</AppText>
 
-        {/* MODAL EMAIL */}
-        <Modal
-          visible={modalMail}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setModalMail(false)}
-        >
-          <View style={styles.overlay}>
-            <View style={styles.popup}>
-              <Text style={styles.popupTitle}>Modifier l'email</Text>
-              <TextInput
-                value={newMail}
-                onChangeText={setNewMail}
-                placeholder="Nouvel email"
-                keyboardType="email-address"
-                autoCorrect={false}
-                autoCapitalize="none"
-                style={styles.popupInput}
-              />
-              <Pressable
-                onPress={HandleUpdateMail}
-                style={({ pressed }) => [
-                  styles.bouton,
-                  { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-                ]}
-              >
-                <Text style={{ fontSize: 17, fontWeight: "600" }}>
-                  Enregistrer
-                </Text>
-              </Pressable>
-              <Pressable onPress={() => setModalMail(false)}>
-                <Text style={styles.annuler}>Annuler</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
-
-        {/* MODAL MOT DE PASSE */}
-        <Modal
-          visible={modalPassword}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setModalPassword(false)}
-        >
-          <View style={styles.overlay}>
-            <View style={styles.popup}>
-              <Text style={styles.popupTitle}>Modifier le mot de passe</Text>
-              <TextInput
-                value={oldPassword}
-                onChangeText={setOldPassword}
-                placeholder="Ancien mot de passe"
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.popupInput}
-              />
-              <TextInput
-                value={newPassword}
-                onChangeText={setNewPassword}
-                placeholder="Nouveau mot de passe"
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.popupInput}
-              />
-              <TextInput
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                placeholder="Confirmer le nouveau mot de passe"
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.popupInput}
-              />
-              <Pressable
-                onPress={HandleUpdatePassword}
-                style={({ pressed }) => [
-                  styles.bouton,
-                  { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-                ]}
-              >
-                <Text style={{ fontSize: 17, fontWeight: "600" }}>
-                  Enregistrer
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setModalPassword(false);
-                  setOldPassword("");
-                  setNewPassword("");
-                  setConfirmPassword("");
-                }}
-              >
-                <Text style={styles.annuler}>Annuler</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
-
-        {/* PARTENAIRE */}
-        <View style={styles.categorie}>
-          <Text style={styles.subtitle}>MON PARTENAIRE</Text>
-          <View style={[styles.contenair, { padding: 25, gap: 20 }]}>
-            <View style={styles.partenaire_top_side}>
+          <Card>
+            <View style={styles.partenaireRow}>
               {havePartenaire ? (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 20,
-                  }}
-                >
-                  <View style={styles.pdp_partenaire}>
-                    <Text style={styles.pdp_partenaire_char}>
+                <View style={styles.partenaireInfo}>
+                  <View style={styles.partenaireAvatar}>
+                    <AppText style={styles.partenaireAvatarChar}>
                       {prenomPartenaire?.[0]?.toUpperCase()}
-                    </Text>
+                    </AppText>
                   </View>
                   <View>
-                    <Text style={styles.title_champ}>{prenomPartenaire}</Text>
-                    <Text>{mailPartenaire}</Text>
+                    <AppText variant="body" style={styles.champLabel}>
+                      {prenomPartenaire}
+                    </AppText>
+                    <AppText variant="caption">{mailPartenaire}</AppText>
                   </View>
                 </View>
               ) : (
-                <Text style={{ fontSize: 18, fontWeight: 600 }}>
-                  Pas de partenaire
-                </Text>
+                <AppText variant="heading">Pas de partenaire</AppText>
               )}
-              {havePartenaire ? (
-                <View style={styles.lie}>
-                  <Text style={{ color: "#105546" }}>Lié ✔</Text>
-                </View>
-              ) : (
-                <View style={styles.nonlie}>
-                  <Text style={{ color: "#551010" }}>Lié ✘</Text>
-                </View>
-              )}
+
+              <Badge tone={havePartenaire ? "success" : "danger"}>
+                {havePartenaire ? "Lié ✔" : "Lié ✘"}
+              </Badge>
             </View>
 
-            <Modal
-              visible={modalPartenaire}
-              transparent
-              animationType="fade"
-              onRequestClose={() => setModalPartenaire(false)}
-            >
-              <View style={styles.overlay}>
-                <View style={styles.popup}>
-                  <Text style={styles.popupTitle}>
-                    Ajouter l'email de votre partenaire
-                  </Text>
-                  <TextInput
-                    value={mailNewPartenaire}
-                    onChangeText={setMailNewPartenaire}
-                    placeholder="Entrez le mail"
-                    keyboardType="email-address"
-                    autoCorrect={false}
-                    autoCapitalize="none"
-                    style={styles.popupInput}
-                  />
-                  <Pressable
-                    onPress={Partenaire}
-                    style={({ pressed }) => [
-                      styles.bouton,
-                      { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-                    ]}
-                  >
-                    <Text style={{ fontSize: 17, fontWeight: "600" }}>
-                      + Ajouter
-                    </Text>
-                  </Pressable>
-                  <Pressable onPress={() => setModalPartenaire(false)}>
-                    <Text style={styles.annuler}>Annuler</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </Modal>
-
-            <Pressable
-              onPress={() => setModalPartenaire(true)}
-              style={({ pressed }) => [
-                styles.bouton,
-                { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-              ]}
-            >
-              <Text style={{ fontSize: 17, fontWeight: 600 }}>
-                {havePartenaire
+            <Button
+              label={
+                havePartenaire
                   ? "Changer de partenaire"
-                  : "Ajouter un partenaire"}
-              </Text>
-            </Pressable>
-          </View>
+                  : "Ajouter un partenaire"
+              }
+              onPress={() => setModalPartenaire(true)}
+              variant="secondary"
+            />
+          </Card>
         </View>
 
-        <Pressable
-          style={({ pressed }) => [
-            styles.bouton,
-            {
-              backgroundColor: pressed ? "#bbb8b8" : "#ffffff",
-              justifyContent: "center",
-              alignItems: "center",
-              marginBottom: 20,
-            },
-          ]}
+        <Button
+          label="Personnaliser mes récompenses"
+          icon={<FontAwesome name="star" size={16} color={COLORS.text} />}
           onPress={() => navigation.push("CustomRecompense")}
-        >
-          <Text style={{ fontSize: 17, fontWeight: 600, textAlign: "center" }}>
-            <FontAwesome name={"star"} /> Personnaliser mes{"\n"}récompenses
-          </Text>
-        </Pressable>
+          variant="secondary"
+          style={styles.rewardButton}
+        />
 
-        <View style={styles.categorie}>
-          <Text style={styles.subtitle}>COMPTE</Text>
-          <Pressable
-            onPress={logout}
-            style={({ pressed }) => [
-              styles.bouton,
-              { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-            ]}
-          >
-            <Text style={{ fontSize: 17, fontWeight: 600 }}>
-              Se déconnecter
-            </Text>
-          </Pressable>
+        {/* Compte */}
+        <View style={styles.section}>
+          <AppText variant="label">COMPTE</AppText>
+          <Button label="Se déconnecter" onPress={logout} variant="secondary" />
         </View>
       </ScrollView>
+
+      {/* Modales */}
+      <FormModal
+        visible={modalPrenom}
+        title="Modifier le prénom"
+        onClose={() => setModalPrenom(false)}
+        onSubmit={handleUpdatePrenom}
+      >
+        <TextField
+          value={newPrenom}
+          onChangeText={setNewPrenom}
+          placeholder="Nouveau prénom"
+          autoCapitalize="words"
+          maxLength={PRENOM_LONGUEUR_MAX}
+        />
+      </FormModal>
+
+      <FormModal
+        visible={modalMail}
+        title="Modifier l'email"
+        onClose={() => setModalMail(false)}
+        onSubmit={handleUpdateMail}
+      >
+        <TextField
+          value={newMail}
+          onChangeText={setNewMail}
+          placeholder="Nouvel email"
+          keyboardType="email-address"
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+      </FormModal>
+
+      <FormModal
+        visible={modalPassword}
+        title="Modifier le mot de passe"
+        onClose={fermerModalPassword}
+        onSubmit={handleUpdatePassword}
+      >
+        <TextField
+          value={oldPassword}
+          onChangeText={setOldPassword}
+          placeholder="Ancien mot de passe"
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={MOT_DE_PASSE_LONGUEUR_MAX}
+        />
+        <TextField
+          value={newPassword}
+          onChangeText={setNewPassword}
+          placeholder="Nouveau mot de passe"
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={MOT_DE_PASSE_LONGUEUR_MAX}
+        />
+        <TextField
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          placeholder="Confirmer le nouveau mot de passe"
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={MOT_DE_PASSE_LONGUEUR_MAX}
+        />
+      </FormModal>
+
+      <FormModal
+        visible={modalPartenaire}
+        title="Ajouter l'email de votre partenaire"
+        onClose={() => setModalPartenaire(false)}
+        onSubmit={handleChangePartner}
+        submitLabel="+ Ajouter"
+      >
+        <TextField
+          value={mailNewPartenaire}
+          onChangeText={setMailNewPartenaire}
+          placeholder="Entrez le mail"
+          keyboardType="email-address"
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+      </FormModal>
     </View>
   );
 }
@@ -512,151 +398,99 @@ export default function Profil({ navigation }) {
 const styles = StyleSheet.create({
   header: {
     height: 150,
-    backgroundColor: "#7F77DD",
+    backgroundColor: COLORS.primary,
     justifyContent: "flex-end",
-    padding: 30,
+    padding: SPACING.xl,
+    minHeight: 180,
+    maxHeight: 180,
   },
-  header_contenair: {
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 25,
+    gap: SPACING.lg,
   },
-  pdp: {
-    backgroundColor: "#9992e4",
+  avatar: {
+    backgroundColor: COLORS.primaryDark,
     height: 70,
     width: 70,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 60,
-    borderWidth: 1,
-    borderColor: "#b6b1eb",
+    borderRadius: RADIUS.round,
+  },
+  avatarChar: {
+    fontSize: 26,
   },
   body: {
-    backgroundColor: "#f2f2f2",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 30,
-    marginTop: -19,
+    backgroundColor: COLORS.background,
+    borderTopLeftRadius: SPACING.lg,
+    borderTopRightRadius: SPACING.lg,
+    marginTop: -SPACING.lg,
+    flex: 1,
   },
-  categorie: {
-    flexDirection: "column",
-    gap: 10,
-    marginBottom: 20,
+  bodyContent: {
+    padding: SPACING.xl,
+    paddingBottom: 50,
   },
-  subtitle: {
-    color: "#50504d",
-  },
-  contenair: {
-    borderWidth: 1,
-    borderColor: "#e5e4e3",
-    borderRadius: 15,
-    backgroundColor: "white",
+  section: {
+    gap: SPACING.md,
+    marginBottom: SPACING.lg,
   },
   champ: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 25,
+    padding: SPACING.lg,
   },
-  left_side_champ: {
+  champBordered: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  champLeft: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 20,
+    gap: SPACING.md,
   },
-  emoji: {
-    backgroundColor: "#eeedfe",
+  champEmoji: {
+    backgroundColor: COLORS.primaryLight,
     height: 40,
     width: 40,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: 9,
+    borderRadius: RADIUS.sm,
   },
-  emoji_char: {
+  champEmojiChar: {
     fontSize: 20,
   },
-  title_champ: {
-    fontSize: 15,
-    fontWeight: 600,
+  champLabel: {
+    fontWeight: "600",
   },
-  content_champ: {
-    fontSize: 12,
+  lienModifier: {
+    color: COLORS.primary,
   },
-  modifier_bouton: {
-    fontSize: 14,
-    color: "#8e87e1",
-    fontWeight: 600,
-  },
-  partenaire_top_side: {
+  partenaireRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  pdp_partenaire: {
-    backgroundColor: "#eeedfe",
+  partenaireInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+  },
+  partenaireAvatar: {
+    backgroundColor: COLORS.primaryLight,
     height: 40,
     width: 40,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: 90,
+    borderRadius: RADIUS.round,
   },
-  pdp_partenaire_char: {
-    color: "#4f4795",
-    fontSize: 20,
-    marginTop: -2,
-    marginLeft: 1,
+  partenaireAvatarChar: {
+    color: COLORS.primaryDark,
+    fontSize: 18,
+    fontWeight: "600",
   },
-  lie: {
-    backgroundColor: "#e1f5ee",
-    padding: 4,
-    paddingLeft: 10,
-    paddingRight: 10,
-    borderRadius: 13,
-  },
-  nonlie: {
-    backgroundColor: "#f5e1e1",
-    padding: 4,
-    paddingLeft: 10,
-    paddingRight: 10,
-    borderRadius: 13,
-  },
-  bouton: {
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 8,
-    borderColor: "#d2d2d2",
-    borderWidth: 1,
-    borderRadius: 8,
-  },
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  popup: {
-    width: 280,
-    padding: 20,
-    backgroundColor: "white",
-    borderRadius: 12,
-    gap: 12,
-  },
-  popupTitle: {
-    fontSize: 16,
-    fontWeight: "500",
-    color: "#333",
-  },
-  popupInput: {
-    backgroundColor: "#f2f2f2",
-    borderWidth: 1,
-    borderColor: "#cfcfcd",
-    borderRadius: 12,
-    padding: 10,
-    fontSize: 14,
-  },
-  annuler: {
-    textAlign: "center",
-    color: "#999",
-    fontSize: 13,
-    marginTop: 4,
+  rewardButton: {
+    marginBottom: SPACING.lg,
   },
 });

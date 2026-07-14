@@ -1,8 +1,15 @@
-import { Pressable, StyleSheet, View, Text, ScrollView } from "react-native";
+import { StyleSheet, View, ScrollView } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import Recompense from "../../components/Recompense";
 import { useTasks } from "../../context/TaskContext";
 import { useEffect } from "react";
+import {
+  COLORS,
+  RADIUS,
+  SPACING,
+  AppText,
+  ScreenHeader,
+} from "../../components/ui";
 
 // Rajoute des espaces dans mes nombres, 2000000 -> "2 000 000"
 function formatNumber(n) {
@@ -17,29 +24,28 @@ export default function RecompenseScreen({ navigation }) {
   }, [token]);
 
   return (
-    <View>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Récompenses</Text>
-          <Text style={{ color: "#e1dfdf" }}>Échanges tes points gagnés</Text>
-        </View>
-      </View>
+    <View style={{ flex: 1 }}>
+      <ScreenHeader title="Récompenses" subtitle="Échange tes points gagnés" />
+
+      {/* Bandeau du solde de points */}
       <View style={styles.banner}>
         <View style={styles.icon}>
-          <FontAwesome name={"star"} size={30} color={"white"} />
+          <FontAwesome name={"star"} size={30} color={COLORS.white} />
         </View>
 
         <View>
-          <Text style={{ color: "white", fontWeight: 800, fontSize: 30 }}>
+          <AppText variant="title" onDark style={styles.pointsValue}>
             {points ? formatNumber(points) : 0}
-          </Text>
-          <Text style={{ color: "#a8a4d0", fontSize: 15 }}>points gagnés</Text>
+          </AppText>
+          <AppText variant="body" style={styles.pointsLabel}>
+            points gagnés
+          </AppText>
         </View>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        style={{ marginTop: 30, marginHorizontal: 25 }}
+        contentContainerStyle={styles.list}
       >
         {havePartenaire ? (
           rewardPartenaire.map((r) => (
@@ -51,9 +57,9 @@ export default function RecompenseScreen({ navigation }) {
             />
           ))
         ) : (
-          <Text style={{ textAlign: "center", marginTop: 20 }}>
+          <AppText variant="body" style={styles.emptyText}>
             Pas de partenaire
-          </Text>
+          </AppText>
         )}
       </ScrollView>
     </View>
@@ -61,41 +67,38 @@ export default function RecompenseScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    height: 150,
-    backgroundColor: "#7F77DD",
-    alignItems: "center",
-    justifyContent: "space-evenly",
-  },
-
-  title: {
-    paddingTop: 30,
-    fontSize: 30,
-    fontWeight: "500",
-    color: "white",
-  },
-
   banner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-
-    marginLeft: 25,
-    marginRight: 25,
-    marginTop: -11,
+    gap: SPACING.md,
+    marginHorizontal: 25,
+    marginTop: -SPACING.md,
     padding: 15,
-
-    borderRadius: 20,
-
-    backgroundColor: "#534ab7",
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.primaryDark,
   },
-
   icon: {
-    backgroundColor: "#6d65c2",
+    backgroundColor: COLORS.primary,
     width: 50,
     height: 50,
-    borderRadius: 50,
+    borderRadius: RADIUS.round,
     alignItems: "center",
     justifyContent: "center",
+  },
+  pointsValue: {
+    fontWeight: "800",
+  },
+  pointsLabel: {
+    color: COLORS.textOnPrimaryMuted,
+  },
+  list: {
+    marginTop: SPACING.xl,
+    paddingHorizontal: 25,
+    paddingBottom: 50,
+  },
+  emptyText: {
+    textAlign: "center",
+    marginTop: SPACING.lg,
+    color: COLORS.textMuted,
   },
 });
