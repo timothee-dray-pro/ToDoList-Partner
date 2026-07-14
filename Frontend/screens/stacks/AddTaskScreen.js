@@ -12,10 +12,14 @@ import { useEffect, useState, useMemo } from "react";
 import SelectorButtons from "../../components/SelectorButtons";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
+import { formatTimeInput, isValidTime } from "../../utils/timeHelpers";
+
+const NOMBRE_DE_JOURS_PROPOSES = 30;
+const NOM_TACHE_LONGUEUR_MAX = 20;
 
 const generateDays = () => {
   const days = [];
-  for (let i = 1; i <= 30; i++) {
+  for (let i = 1; i <= NOMBRE_DE_JOURS_PROPOSES; i++) {
     const date = new Date();
     date.setDate(date.getDate() + i);
     date.setHours(0, 0, 0, 0);
@@ -39,23 +43,30 @@ const formatLongDay = (date) => {
   return str.charAt(0).toUpperCase() + str.slice(1);
 };
 
-const formatTimeInput = (value) => {
-  const digits = value.replace(/\D/g, "");
-  if (digits.length <= 2) return digits;
-  return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
+// Regroupe toutes les vérifications du formulaire, pour garder addTask() lisible.
+// Renvoie un message d'erreur (string) si un champ est invalide, sinon null.
+const validateTaskForm = ({ name, heureDebut, heureFin }) => {
+  if (name === "") return "Le nom de la tâche est obligatoire.";
+  if (name.length > NOM_TACHE_LONGUEUR_MAX) {
+    return `Le nom de la tâche ne peut pas dépasser ${NOM_TACHE_LONGUEUR_MAX} caractères.`;
+  }
+  if (!isValidTime(heureDebut))
+    return "Heure de début invalide (format HH:MM).";
+  if (!isValidTime(heureFin)) return "Heure de fin invalide (format HH:MM).";
+  if (heureDebut >= heureFin)
+    return "L'heure de fin doit être après l'heure de début.";
+  return null;
 };
 
-const isValidTime = (time) => /^([01]\d|2[0-3]):([0-5]\d)$/.test(time);
-
 export default function AddTask({ navigation }) {
-  const DAYS = useMemo(() => generateDays(), []);
+  const days = useMemo(() => generateDays(), []);
 
   const [name, setName] = useState("");
   const [point, setPoint] = useState(5);
-  const [selectedDay, setSelectedDay] = useState(DAYS[0]);
+  const [selectedDay, setSelectedDay] = useState(days[0]);
   const [heureDebut, setHeureDebut] = useState("");
   const [heureFin, setHeureFin] = useState("");
-  const { AddTask, token } = useTasks();
+  const { addTask: addTaskToServer, token } = useTasks();
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -63,24 +74,9 @@ export default function AddTask({ navigation }) {
   }, [token]);
 
   const addTask = async () => {
-    if (name === "") {
-      showToast("Le nom de la tâche est obligatoire.");
-      return;
-    }
-    if (name.length > 20) {
-      showToast("Le nom de la tâche ne peut pas dépasser 20 caractères.");
-      return;
-    }
-    if (!isValidTime(heureDebut)) {
-      showToast("Heure de début invalide (format HH:MM).");
-      return;
-    }
-    if (!isValidTime(heureFin)) {
-      showToast("Heure de fin invalide (format HH:MM).");
-      return;
-    }
-    if (heureDebut >= heureFin) {
-      showToast("L'heure de fin doit être après l'heure de début.");
+    const erreur = validateTaskForm({ name, heureDebut, heureFin });
+    if (erreur) {
+      showToast(erreur);
       return;
     }
 
@@ -93,7 +89,7 @@ export default function AddTask({ navigation }) {
     const finISO = new Date(selectedDay);
     finISO.setUTCHours(hF, mF, 0, 0);
 
-    const res = await AddTask(
+    const res = await addTaskToServer(
       name,
       point,
       debutISO.toISOString(),
@@ -144,7 +140,7 @@ export default function AddTask({ navigation }) {
               placeholder="Ex: Faire la lessive..."
               onChangeText={setName}
               value={name}
-              maxLength={20}
+              maxLength={NOM_TACHE_LONGUEUR_MAX}
             />
           </View>
 
@@ -159,7 +155,7 @@ export default function AddTask({ navigation }) {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.daysScroll}
             >
-              {DAYS.map((day, i) => {
+              {days.map((day, i) => {
                 const { wd, d } = formatShortDay(day);
                 const isSelected =
                   day.toDateString() === selectedDay.toDateString();

@@ -1,95 +1,25 @@
-import { useMemo, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable } from "react-native";
 import Task from "./Task";
+import useCalendarDay from "../hooks/useCalendarDay";
+import { formatDayHeader } from "../utils/dateHelpers";
 
-const HEURE_HAUTEUR = 60;
+// Composant vide par défaut pour éviter un crash si personne ne passe onError
+const NOOP = () => {};
 
-const toDecimalHour = (isoString) => {
-  const d = new Date(isoString);
-  return d.getUTCHours() + d.getUTCMinutes() / 60;
-};
-
-const dureeEnHeures = (debut, fin) => {
-  return (new Date(fin) - new Date(debut)) / (1000 * 60 * 60);
-};
-
-const toLocalDateString = (isoString) => {
-  const d = new Date(isoString);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
-const formatDayHeader = (date) => {
-  return date.toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-};
-
-const dateToLocalString = (date) => {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-};
-
-export default function DayCalendar({ taches = [], onError }) {
-  const today = useMemo(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  }, []);
-
-  const [selectedDate, setSelectedDate] = useState(today);
-
-  const goToPreviousDay = () => {
-    const prev = new Date(selectedDate);
-    prev.setDate(prev.getDate() - 1);
-    setSelectedDate(prev);
-  };
-
-  const goToNextDay = () => {
-    const next = new Date(selectedDate);
-    next.setDate(next.getDate() + 1);
-    setSelectedDate(next);
-  };
-
-  const isToday = dateToLocalString(selectedDate) === dateToLocalString(today);
-  const isFuture = selectedDate > today;
-
-  const tachesduJour = useMemo(() => {
-    const selectedStr = dateToLocalString(selectedDate);
-
-    return taches.filter(
-      (t) => toLocalDateString(t.heureDebut) === selectedStr,
-    );
-  }, [taches, selectedDate]);
-
-  const { startHour, endHour } = useMemo(() => {
-    if (tachesduJour.length === 0) return { startHour: 8, endHour: 18 };
-    const start = Math.floor(
-      Math.min(...tachesduJour.map((t) => toDecimalHour(t.heureDebut))),
-    );
-    const end = Math.ceil(
-      Math.max(...tachesduJour.map((t) => toDecimalHour(t.heureFin))),
-    );
-    return { startHour: start, endHour: end };
-  }, [tachesduJour]);
-
-  const hours = useMemo(() => {
-    const list = [];
-    for (let h = startHour; h <= endHour; h++) list.push(h);
-    return list;
-  }, [startHour, endHour]);
-
-  const totalHeight = (endHour - startHour) * HEURE_HAUTEUR;
-
-  const positionedTasks = useMemo(() => {
-    if (tachesduJour.length === 0) return [];
-    return tachesduJour.map((tache) => {
-      const debut = toDecimalHour(tache.heureDebut);
-      const fin = toDecimalHour(tache.heureFin);
-      const top = (debut - startHour) * HEURE_HAUTEUR;
-      const height = (fin - debut) * HEURE_HAUTEUR;
-      return { tache, top, height };
-    });
-  }, [tachesduJour, startHour]);
+export default function DayCalendar({ taches = [], onError = NOOP }) {
+  const {
+    selectedDate,
+    isToday,
+    isFuture,
+    goToPreviousDay,
+    goToNextDay,
+    tachesDuJour,
+    hours,
+    startHour,
+    totalHeight,
+    positionedTasks,
+    HEURE_HAUTEUR_PX,
+  } = useCalendarDay(taches);
 
   return (
     <View style={{ flex: 1 }}>
@@ -100,10 +30,7 @@ export default function DayCalendar({ taches = [], onError }) {
         </Pressable>
 
         <View style={styles.navCenter}>
-          <Text style={styles.navDate}>
-            {formatDayHeader(selectedDate).charAt(0).toUpperCase() +
-              formatDayHeader(selectedDate).slice(1)}
-          </Text>
+          <Text style={styles.navDate}>{formatDayHeader(selectedDate)}</Text>
           {isToday && <Text style={styles.navToday}>Aujourd'hui</Text>}
           {isFuture && <Text style={styles.navFuture}>À venir</Text>}
         </View>
@@ -127,7 +54,7 @@ export default function DayCalendar({ taches = [], onError }) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       >
-        {tachesduJour.length === 0 ? (
+        {tachesDuJour.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>
               {isFuture
@@ -141,7 +68,7 @@ export default function DayCalendar({ taches = [], onError }) {
               {hours.map((hour) => (
                 <View
                   key={hour}
-                  style={[styles.hourCell, { height: HEURE_HAUTEUR }]}
+                  style={[styles.hourCell, { height: HEURE_HAUTEUR_PX }]}
                 >
                   <Text style={styles.hourLabel}>
                     {String(hour).padStart(2, "0")}h
@@ -156,21 +83,15 @@ export default function DayCalendar({ taches = [], onError }) {
                   key={hour}
                   style={[
                     styles.hourLine,
-                    { top: (hour - startHour) * HEURE_HAUTEUR },
+                    { top: (hour - startHour) * HEURE_HAUTEUR_PX },
                   ]}
                 />
               ))}
 
-              {positionedTasks.map(({ tache, top, height }, i) => (
+              {positionedTasks.map(({ tache, top, left, height, duree }) => (
                 <View
-                  key={tache.id ?? i}
-                  style={{
-                    position: "absolute",
-                    top: top + i * 4,
-                    height: height,
-                    left: i * 6,
-                    right: 0,
-                  }}
+                  key={tache.id}
+                  style={{ position: "absolute", top, height, left, right: 0 }}
                 >
                   <Task
                     id={tache.id}
@@ -179,7 +100,7 @@ export default function DayCalendar({ taches = [], onError }) {
                     valid={tache.valid}
                     heureDebut={tache.heureDebut}
                     heureFin={tache.heureFin}
-                    duree={dureeEnHeures(tache.heureDebut, tache.heureFin)}
+                    duree={duree}
                     isPending={isFuture}
                     onError={onError}
                   />

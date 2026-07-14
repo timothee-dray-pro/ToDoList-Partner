@@ -11,6 +11,7 @@ import {
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
+import { isValidEmail, getPasswordError } from "../../utils/validators";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function Profil({ navigation }) {
@@ -30,16 +31,16 @@ export default function Profil({ navigation }) {
   const {
     taches,
     token,
-    UpdateToken,
+    updateToken,
     prenom,
     mail,
     prenomPartenaire,
     mailPartenaire,
     havePartenaire,
-    ChangePartner,
-    UpdateName,
-    UpdateMail,
-    UpdatePassword,
+    changePartner,
+    updateName,
+    updateMail,
+    updatePassword,
   } = useTasks();
   const { showToast } = useToast();
 
@@ -47,19 +48,17 @@ export default function Profil({ navigation }) {
     if (!token) navigation.replace("Authentification");
   }, [token]);
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
   const Partenaire = async () => {
     if (!mailNewPartenaire.trim()) {
       showToast("Veuillez entrer l'email de votre partenaire.");
       return;
     }
-    if (!emailRegex.test(mailNewPartenaire.trim())) {
+    if (!isValidEmail(mailNewPartenaire.trim())) {
       showToast("L'adresse email n'est pas valide.");
       return;
     }
 
-    const res = await ChangePartner(mailNewPartenaire);
+    const res = await changePartner(mailNewPartenaire);
     if (res && res.result === false) {
       showToast(res.msg ?? "Impossible d'ajouter ce partenaire.");
       return;
@@ -80,7 +79,7 @@ export default function Profil({ navigation }) {
       return;
     }
 
-    const res = await UpdateName(newPrenom);
+    const res = await updateName(newPrenom);
     if (res && res.result === false) {
       showToast(res.msg ?? "Impossible de modifier le prénom.");
       return;
@@ -96,12 +95,12 @@ export default function Profil({ navigation }) {
       showToast("L'email ne peut pas être vide.");
       return;
     }
-    if (!emailRegex.test(newMail.trim())) {
+    if (!isValidEmail(newMail.trim())) {
       showToast("L'adresse email n'est pas valide.");
       return;
     }
 
-    const res = await UpdateMail(newMail);
+    const res = await updateMail(newMail);
     if (res && res.result === false) {
       showToast(res.msg ?? "Impossible de modifier l'email.");
       return;
@@ -117,8 +116,9 @@ export default function Profil({ navigation }) {
       showToast("Veuillez entrer votre ancien mot de passe.");
       return;
     }
-    if (newPassword.length < 8) {
-      showToast("Le nouveau mot de passe doit contenir au moins 8 caractères.");
+    const erreurMotDePasse = getPasswordError(newPassword);
+    if (erreurMotDePasse) {
+      showToast(erreurMotDePasse);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -126,7 +126,7 @@ export default function Profil({ navigation }) {
       return;
     }
 
-    const res = await UpdatePassword(oldPassword, newPassword);
+    const res = await updatePassword(oldPassword, newPassword);
     if (res && res.result === false) {
       showToast(res.msg ?? "Impossible de modifier le mot de passe.");
       return;
@@ -140,7 +140,7 @@ export default function Profil({ navigation }) {
   };
 
   const logout = async () => {
-    await UpdateToken("");
+    await updateToken("");
     await AsyncStorage.removeItem("token");
     navigation.replace("Authentification");
   };

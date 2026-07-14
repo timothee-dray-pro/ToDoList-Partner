@@ -4,11 +4,50 @@ import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
 import { useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { postJSON } from "../../services/api";
+import { isValidEmail, getPasswordError } from "../../utils/validators";
 
-const url = process.env.EXPO_PUBLIC_URL_BACKEND;
+const NOM_LONGUEUR_MAX = 30;
+const EMAIL_LONGUEUR_MAX = 100;
+
+const MESSAGES_ERREUR_API = {
+  "User already exists": "Un compte existe déjà avec cet email.",
+  "Missing fields": "Tous les champs sont obligatoires.",
+};
+
+// Regroupe toutes les vérifications du formulaire d'inscription.
+// Renvoie un message d'erreur (string) si un champ est invalide, sinon null.
+const validateSignupForm = ({ name, email, password, confirmPassword }) => {
+  if (
+    !name.trim() ||
+    !email.trim() ||
+    !password.trim() ||
+    !confirmPassword.trim()
+  ) {
+    return "Tous les champs sont obligatoires.";
+  }
+  if (name.length > NOM_LONGUEUR_MAX) {
+    return `Le prénom ne peut pas dépasser ${NOM_LONGUEUR_MAX} caractères.`;
+  }
+  if (email.length > EMAIL_LONGUEUR_MAX) {
+    return `L'email ne peut pas dépasser ${EMAIL_LONGUEUR_MAX} caractères.`;
+  }
+  if (!isValidEmail(email)) {
+    return "L'adresse email n'est pas valide.";
+  }
+
+  const erreurMotDePasse = getPasswordError(password);
+  if (erreurMotDePasse) return erreurMotDePasse;
+
+  if (password !== confirmPassword) {
+    return "Les mots de passe ne correspondent pas.";
+  }
+
+  return null;
+};
 
 export default function Signup({ navigation }) {
-  const { UpdateToken } = useTasks();
+  const { updateToken } = useTasks();
   const { showToast } = useToast();
 
   const [name, setName] = useState("");
@@ -16,95 +55,40 @@ export default function Signup({ navigation }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const SignupRequest = async () => {
-    // Vérification champs vides
-    if (
-      !name.trim() ||
-      !email.trim() ||
-      !password.trim() ||
-      !confirmPassword.trim()
-    ) {
-      showToast("Tous les champs sont obligatoires.");
+  const signupRequest = async () => {
+    const erreur = validateSignupForm({
+      name,
+      email,
+      password,
+      confirmPassword,
+    });
+    if (erreur) {
+      showToast(erreur);
       return;
     }
 
-    // Limites de caractères
-    if (name.length > 30) {
-      showToast("Le prénom ne peut pas dépasser 30 caractères.");
-      return;
-    }
-    if (email.length > 100) {
-      showToast("L'email ne peut pas dépasser 100 caractères.");
-      return;
-    }
+    const { networkError, data } = await postJSON("/user/signup", {
+      name: name.trim(),
+      mail: email.trim(),
+      password,
+    });
 
-    // Format email basique
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      showToast("L'adresse email n'est pas valide.");
-      return;
-    }
-
-    // Normes mot de passe
-    if (password.length < 8) {
-      showToast("Le mot de passe doit contenir au moins 8 caractères.");
-      return;
-    }
-    if (password.length > 64) {
-      showToast("Le mot de passe ne peut pas dépasser 64 caractères.");
-      return;
-    }
-    if (!/[A-Z]/.test(password)) {
-      showToast("Le mot de passe doit contenir au moins une majuscule.");
-      return;
-    }
-    if (!/[0-9]/.test(password)) {
-      showToast("Le mot de passe doit contenir au moins un chiffre.");
-      return;
-    }
-    if (!/[!@#$%^&*(),.?":{}|<>_\-\\/[\]`~]/.test(password)) {
-      showToast("Le mot de passe doit contenir au moins un caractère spécial.");
-      return;
-    }
-
-    // Confirmation mot de passe
-    if (password !== confirmPassword) {
-      showToast("Les mots de passe ne correspondent pas.");
-      return;
-    }
-
-    try {
-      const res = await fetch(`${url}/user/signup`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: name.trim(),
-          mail: email.trim(),
-          password,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (data.result) {
-        await UpdateToken(data.token);
-        await AsyncStorage.setItem("token", data.token);
-        navigation.replace("Tabs");
-      } else {
-        // Messages d'erreur de l'API traduits
-        if (data.error === "User already exists") {
-          showToast("Un compte existe déjà avec cet email.");
-        } else if (data.error === "Missing fields") {
-          showToast("Tous les champs sont obligatoires.");
-        } else {
-          showToast("Une erreur est survenue, réessaie plus tard.");
-        }
-      }
-    } catch (err) {
+    if (networkError) {
       showToast("Impossible de contacter le serveur, vérifie ta connexion.");
+      return;
     }
+
+    if (!data.result) {
+      showToast(
+        MESSAGES_ERREUR_API[data.error] ??
+          "Une erreur est survenue, réessaie plus tard.",
+      );
+      return;
+    }
+
+    await updateToken(data.token);
+    await AsyncStorage.setItem("token", data.token);
+    navigation.replace("Tabs");
   };
 
   return (
@@ -133,7 +117,7 @@ export default function Signup({ navigation }) {
             placeholder="Léa"
             value={name}
             onChangeText={setName}
-            maxLength={30}
+            maxLength={NOM_LONGUEUR_MAX}
             autoCapitalize="words"
           />
         </View>
@@ -148,7 +132,7 @@ export default function Signup({ navigation }) {
             keyboardType="email-address"
             autoCorrect={false}
             autoCapitalize="none"
-            maxLength={100}
+            maxLength={EMAIL_LONGUEUR_MAX}
           />
         </View>
 
@@ -181,7 +165,7 @@ export default function Signup({ navigation }) {
         </View>
 
         <Pressable
-          onPress={SignupRequest}
+          onPress={signupRequest}
           style={({ pressed }) => [
             styles.bouton,
             { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },

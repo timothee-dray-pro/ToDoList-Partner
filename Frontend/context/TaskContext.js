@@ -1,57 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { apiRequest, ENDPOINTS } from "../services/taskApi";
 
 const TaskContext = createContext();
-const url = process.env.EXPO_PUBLIC_URL_BACKEND;
-
-// Wrapper autour de fetch : réessaie en cas d'échec réseau ou de réponse 5xx
-// (utile sur React Native où les "Network request failed" sont parfois aléatoires,
-// et pour absorber un cold start Railway).
-const fetchRetry = async (input, init, retries = 2, delay = 1500) => {
-  for (let i = 0; i <= retries; i++) {
-    try {
-      const res = await fetch(input, init);
-      if (res.status >= 500 && i < retries) {
-        await new Promise((r) => setTimeout(r, delay));
-        continue;
-      }
-      return res;
-    } catch (err) {
-      if (i < retries) {
-        await new Promise((r) => setTimeout(r, delay));
-        continue;
-      }
-      throw err;
-    }
-  }
-};
-
-const translateError = (error) => {
-  const errors = {
-    "Missing fields": "Tous les champs sont obligatoires.",
-    "Missing token": "Session expirée, reconnecte-toi.",
-    "Missing token or id": "Erreur système",
-    "Missing token or new_name": "Erreur système",
-    "Missing token or new_mail": "Erreur système",
-    "Missing token or passwords": "Erreur système",
-    "Missing token or mail": "Erreur système",
-    "Missing token or points": "Erreur système",
-    "Missing token, name or points": "Tous les champs sont obligatoires.",
-    "Invalid token": "Session expirée, reconnecte-toi.",
-    "Invalid time range": "L'heure de fin doit être après l'heure de début.",
-    "Points must be > 0": "Les points doivent être supérieurs à 0.",
-    "User already exists": "Un compte existe déjà avec cet email.",
-    "User not found": "Aucun compte trouvé avec cet email.",
-    "Wrong password": "Mot de passe incorrect.",
-    "Wrong old password": "L'ancien mot de passe est incorrect.",
-    "Email already in use": "Cet email est déjà utilisé.",
-    "Partner not found": "Aucun utilisateur trouvé avec cet email.",
-    "You cannot set yourself as partner":
-      "Tu ne peux pas te mettre toi-même en partenaire.",
-    "Task not found": "Tâche introuvable.",
-    "Reward not found": "Récompense introuvable.",
-  };
-  return errors[error] || "Une erreur est survenue, réessaie plus tard.";
-};
 
 export function TaskProvider({ children }) {
   const [taches, setTaches] = useState([]);
@@ -73,341 +23,236 @@ export function TaskProvider({ children }) {
 
     const loadData = async () => {
       isLoadingRef.current = true;
-      const authHeaders = { headers: { authorization: token } };
-      try {
-        // Appels séquentiels : évite les "Network request failed" aléatoires
-        // causés par plusieurs requêtes HTTPS concurrentes sur React Native.
-        const userRes = await fetchRetry(`${url}/user/get-user`, authHeaders);
-        const userData = await userRes.json();
 
-        const tasksRes = await fetchRetry(`${url}/task/get-tasks`, authHeaders);
-        const tasksData = await tasksRes.json();
+      // Appels séquentiels : évite les "Network request failed" aléatoires
+      // causés par plusieurs requêtes HTTPS concurrentes sur React Native.
+      const userRes = await apiRequest("GET", ENDPOINTS.getUser, token);
+      const tasksRes = await apiRequest("GET", ENDPOINTS.getTasks, token);
+      const rewardsRes = await apiRequest("GET", ENDPOINTS.getRewards, token);
+      const partnerRewardsRes = await apiRequest(
+        "GET",
+        ENDPOINTS.getRewardsPartenaire,
+        token,
+      );
+      const partnerRes = await apiRequest(
+        "GET",
+        ENDPOINTS.getPartenaire,
+        token,
+      );
 
-        const rewardsRes = await fetchRetry(
-          `${url}/reward/get-rewards`,
-          authHeaders,
-        );
-        const rewardsData = await rewardsRes.json();
-
-        const partnerRewardsRes = await fetchRetry(
-          `${url}/reward/get-rewards-partenaire`,
-          authHeaders,
-        );
-        const partnerRewardsData = await partnerRewardsRes.json();
-
-        const partnerRes = await fetchRetry(
-          `${url}/user/get-partenaire`,
-          authHeaders,
-        );
-        const partnerData = await partnerRes.json();
-
-        if (userData.result) {
-          setPrenom(userData.user.name);
-          setMail(userData.user.mail);
-          setPoints(userData.user.points);
-        }
-        if (tasksData.result) setTaches(tasksData.tasks);
-        if (rewardsData.result) setReward(rewardsData.rewards);
-        if (partnerRewardsData.result)
-          setRewardPartenaire(partnerRewardsData.rewards);
-
-        if (partnerData.result && partnerData.partenaire) {
-          setHavePartenaire(true);
-          setPrenomPartenaire(partnerData.partenaire.name);
-          setMailPartenaire(partnerData.partenaire.mail);
-        } else {
-          setHavePartenaire(false);
-          setPrenomPartenaire("");
-          setMailPartenaire("");
-        }
-      } catch (err) {
-        console.log("loadData error:", err);
-      } finally {
-        isLoadingRef.current = false;
+      if (userRes.result) {
+        setPrenom(userRes.data.user.name);
+        setMail(userRes.data.user.mail);
+        setPoints(userRes.data.user.points);
       }
+      if (tasksRes.result) setTaches(tasksRes.data.tasks);
+      if (rewardsRes.result) setReward(rewardsRes.data.rewards);
+      if (partnerRewardsRes.result)
+        setRewardPartenaire(partnerRewardsRes.data.rewards);
+
+      if (partnerRes.result && partnerRes.data.partenaire) {
+        setHavePartenaire(true);
+        setPrenomPartenaire(partnerRes.data.partenaire.name);
+        setMailPartenaire(partnerRes.data.partenaire.mail);
+      } else {
+        setHavePartenaire(false);
+        setPrenomPartenaire("");
+        setMailPartenaire("");
+      }
+
+      isLoadingRef.current = false;
     };
 
     loadData();
   }, [token]);
 
-  const UpdateToken = (newToken) => setToken(newToken);
+  const updateToken = (newToken) => setToken(newToken);
 
-  const AddTask = async (name, points, heureDebut, heureFin) => {
-    try {
-      const res = await fetchRetry(`${url}/task/add-task`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ name, points, heureDebut, heureFin }),
-      });
-      const data = await res.json();
-      if (data.result) {
-        setTaches((prev) => [...prev, data.task]);
-        return { result: true, msg: "" };
-      }
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
+  const addTask = async (name, taskPoints, heureDebut, heureFin) => {
+    const res = await apiRequest("POST", ENDPOINTS.addTask, token, {
+      name,
+      points: taskPoints,
+      heureDebut,
+      heureFin,
+    });
+
+    if (res.result) setTaches((prev) => [...prev, res.data.task]);
+    return { result: res.result, msg: res.msg };
   };
 
-  const UpdateTask = async (id) => {
-    try {
-      const res = await fetchRetry(`${url}/task/toggle-task-valid`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id }),
-      });
-      const data = await res.json();
-      if (data.result) {
-        setTaches((prev) =>
-          prev.map((t) => (t.id === id ? { ...t, valid: data.task.valid } : t)),
-        );
-        return { result: true, msg: "" };
-      }
-      return { result: false, msg: translateError(data.error) };
-    } catch (err) {
-      console.log("UpdateTask error:", err.message, err);
-      return { result: false, msg: "Impossible de contacter le serveur." };
+  const updateTask = async (id) => {
+    const res = await apiRequest("PUT", ENDPOINTS.toggleTaskValid, token, {
+      id,
+    });
+
+    if (res.result) {
+      setTaches((prev) =>
+        prev.map((t) =>
+          t.id === id ? { ...t, valid: res.data.task.valid } : t,
+        ),
+      );
     }
+    return { result: res.result, msg: res.msg };
   };
 
-  const UpdateTaskById = async (id, name, heureDebut, heureFin) => {
-    try {
-      const res = await fetchRetry(`${url}/task/update-task`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id, name, heureDebut, heureFin }),
-      });
-      const data = await res.json();
-      if (data.result) {
-        setTaches((prev) =>
-          prev.map((t) =>
-            t.id === id
-              ? {
-                  ...t,
-                  name: data.task.name,
-                  heureDebut: data.task.heureDebut,
-                  heureFin: data.task.heureFin,
-                }
-              : t,
-          ),
-        );
-        return { result: true, msg: "" };
-      }
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
+  const updateTaskById = async (id, name, heureDebut, heureFin) => {
+    const res = await apiRequest("PUT", ENDPOINTS.updateTask, token, {
+      id,
+      name,
+      heureDebut,
+      heureFin,
+    });
+
+    if (res.result) {
+      setTaches((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                name: res.data.task.name,
+                heureDebut: res.data.task.heureDebut,
+                heureFin: res.data.task.heureFin,
+              }
+            : t,
+        ),
+      );
     }
+    return { result: res.result, msg: res.msg };
   };
 
-  const DeleteTaskById = async (id) => {
+  const deleteTaskById = async (id) => {
     const snapshot = taches; // pour rollback éventuel
     setTaches((prev) => prev.filter((t) => t.id !== id)); // retrait immédiat à l'écran
-    try {
-      const res = await fetchRetry(`${url}/task/delete-task`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id }),
-      });
-      const data = await res.json();
-      if (data.result || data.error === "Task not found") {
-        return { result: true, msg: "" }; // supprimée (ou déjà supprimée)
-      }
-      setTaches(snapshot); // vrai refus métier → on remet
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      // échec réseau : la requête a quasi certainement abouti côté serveur.
-      // On garde le retrait plutôt que d'afficher une fausse erreur.
-      return { result: true, msg: "" };
+
+    const res = await apiRequest("DELETE", ENDPOINTS.deleteTask, token, { id });
+
+    // Échec réseau (apiRequest renvoie data: null dans ce cas précis) : la requête
+    // a quasi certainement abouti côté serveur. On garde le retrait plutôt que
+    // d'afficher une fausse erreur.
+    if (res.data === null) return { result: true, msg: "" };
+
+    if (res.result || res.data.error === "Task not found") {
+      return { result: true, msg: "" }; // supprimée (ou déjà supprimée)
     }
+
+    setTaches(snapshot); // vrai refus métier → on remet
+    return { result: false, msg: res.msg };
   };
 
-  const AddPoints = async (point) => {
-    const temp = points;
+  const addPoints = async (point) => {
+    const previousPoints = points;
     setPoints((prev) => prev + point);
-    try {
-      const res = await fetchRetry(`${url}/user/update-points`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ points: point }),
-      });
-      const data = await res.json();
-      if (data.result) return { result: true, msg: "" };
-      setPoints(temp);
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      setPoints(temp);
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
+
+    const res = await apiRequest("PUT", ENDPOINTS.updatePoints, token, {
+      points: point,
+    });
+    if (!res.result) setPoints(previousPoints);
+    return { result: res.result, msg: res.msg };
   };
 
-  const UpdateName = async (new_name) => {
-    try {
-      const res = await fetchRetry(`${url}/user/update-name`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ new_name }),
-      });
-      const data = await res.json();
-      if (data.result) {
-        setPrenom(new_name);
-        return { result: true, msg: "" };
-      }
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
+  const updateName = async (newName) => {
+    const res = await apiRequest("PUT", ENDPOINTS.updateName, token, {
+      new_name: newName,
+    });
+    if (res.result) setPrenom(newName);
+    return { result: res.result, msg: res.msg };
   };
 
-  const UpdateMail = async (new_mail) => {
-    try {
-      const res = await fetchRetry(`${url}/user/update-mail`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ new_mail }),
-      });
-      const data = await res.json();
-      if (data.result) {
-        setMail(new_mail);
-        return { result: true, msg: "" };
-      }
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
+  const updateMail = async (newMail) => {
+    const res = await apiRequest("PUT", ENDPOINTS.updateMail, token, {
+      new_mail: newMail,
+    });
+    if (res.result) setMail(newMail);
+    return { result: res.result, msg: res.msg };
   };
 
-  const UpdatePassword = async (old_password, new_password) => {
-    try {
-      const res = await fetchRetry(`${url}/user/update-password`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ old_password, new_password }),
-      });
-      const data = await res.json();
-      if (data.result) return { result: true, msg: "" };
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
+  const updatePassword = async (oldPassword, newPassword) => {
+    const res = await apiRequest("PUT", ENDPOINTS.updatePassword, token, {
+      old_password: oldPassword,
+      new_password: newPassword,
+    });
+    return { result: res.result, msg: res.msg };
   };
 
-  const GetPartner = async () => {
-    try {
-      const res = await fetchRetry(`${url}/user/get-partenaire`, {
-        headers: { authorization: token },
-      });
-      const data = await res.json();
-      if (!data.result) {
-        setHavePartenaire(false);
-        setPrenomPartenaire("");
-        setMailPartenaire("");
-        setRewardPartenaire([]);
-        return { result: false, msg: translateError(data.error) };
-      }
-      if (!data.partenaire) {
-        setHavePartenaire(false);
-        setPrenomPartenaire("");
-        setMailPartenaire("");
-        return { result: true, msg: "" };
-      }
+  const getPartner = async () => {
+    const res = await apiRequest("GET", ENDPOINTS.getPartenaire, token);
+
+    if (!res.result) {
+      setHavePartenaire(false);
+      setPrenomPartenaire("");
+      setMailPartenaire("");
+      setRewardPartenaire([]);
+      return { result: false, msg: res.msg };
+    }
+
+    if (!res.data.partenaire) {
+      setHavePartenaire(false);
+      setPrenomPartenaire("");
+      setMailPartenaire("");
+      return { result: true, msg: "" };
+    }
+
+    setHavePartenaire(true);
+    setPrenomPartenaire(res.data.partenaire.name);
+    setMailPartenaire(res.data.partenaire.mail);
+    return { result: true, msg: "" };
+  };
+
+  // Le paramètre s'appelait "mail" à l'origine, ce qui masquait le state "mail"
+  // du contexte (l'email de l'utilisateur courant) — renommé pour lever l'ambiguïté.
+  const changePartner = async (partnerMail) => {
+    const res = await apiRequest("PUT", ENDPOINTS.changePartenaire, token, {
+      mail: partnerMail,
+    });
+    if (!res.result) return { result: false, msg: res.msg };
+
+    // Appels séquentiels ici aussi, même raison que dans loadData.
+    const partnerRes = await apiRequest("GET", ENDPOINTS.getPartenaire, token);
+    const rewardsRes = await apiRequest(
+      "GET",
+      ENDPOINTS.getRewardsPartenaire,
+      token,
+    );
+
+    if (partnerRes.result && partnerRes.data.partenaire) {
+      setPrenomPartenaire(partnerRes.data.partenaire.name);
+      setMailPartenaire(partnerRes.data.partenaire.mail);
       setHavePartenaire(true);
-      setPrenomPartenaire(data.partenaire.name);
-      setMailPartenaire(data.partenaire.mail);
-      return { result: true, msg: "" };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
     }
+    if (rewardsRes.result) setRewardPartenaire(rewardsRes.data.rewards);
+
+    return { result: true, msg: "" };
   };
 
-  const ChangePartner = async (mail) => {
-    try {
-      const res = await fetchRetry(`${url}/user/change-partenaire`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ mail }),
-      });
-      const data = await res.json();
-      if (!data.result)
-        return { result: false, msg: translateError(data.error) };
-
-      // Appels séquentiels ici aussi, même raison que dans loadData.
-      const partnerRes = await fetchRetry(`${url}/user/get-partenaire`, {
-        headers: { authorization: token },
-      });
-      const partnerData = await partnerRes.json();
-
-      const rewardsRes = await fetchRetry(
-        `${url}/reward/get-rewards-partenaire`,
-        { headers: { authorization: token } },
-      );
-      const rewardsData = await rewardsRes.json();
-
-      if (partnerData.result && partnerData.partenaire) {
-        setPrenomPartenaire(partnerData.partenaire.name);
-        setMailPartenaire(partnerData.partenaire.mail);
-        setHavePartenaire(true);
-      }
-      if (rewardsData.result) setRewardPartenaire(rewardsData.rewards);
-
-      return { result: true, msg: "" };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
+  // Idem : le paramètre "points" masquait le state "points" (score de l'utilisateur) — renommé.
+  const addReward = async (name, emoji = "🎁", rewardPoints) => {
+    const res = await apiRequest("POST", ENDPOINTS.addReward, token, {
+      name,
+      emoji,
+      points: rewardPoints,
+    });
+    if (res.result) setReward((prev) => [...prev, res.data.reward]);
+    return { result: res.result, msg: res.msg };
   };
 
-  const AddReward = async (name, emoji = "🎁", points) => {
-    try {
-      const res = await fetchRetry(`${url}/reward/add-reward`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ name, emoji, points }),
-      });
-      const data = await res.json();
-      if (data.result) {
-        setReward((prev) => [...prev, data.reward]);
-        return { result: true, msg: "" };
-      }
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
+  const editReward = async (id, name, emoji, rewardPoints) => {
+    const res = await apiRequest("PUT", ENDPOINTS.editReward, token, {
+      id,
+      name,
+      emoji,
+      points: rewardPoints,
+    });
+    if (res.result)
+      setReward((prev) => prev.map((r) => (r.id === id ? res.data.reward : r)));
+    return { result: res.result, msg: res.msg };
   };
 
-  const EditReward = async (id, name, emoji, points) => {
-    try {
-      const res = await fetchRetry(`${url}/reward/edit-reward`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id, name, emoji, points }),
-      });
-      const data = await res.json();
-      if (data.result) {
-        setReward((prev) => prev.map((r) => (r.id === id ? data.reward : r)));
-        return { result: true, msg: "" };
-      }
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
-  };
-
-  const DeleteReward = async (id) => {
-    try {
-      const res = await fetchRetry(`${url}/reward/delete-reward`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", authorization: token },
-        body: JSON.stringify({ id }),
-      });
-      const data = await res.json();
-      if (data.result) {
-        setReward((prev) => prev.filter((r) => r.id !== id));
-        return { result: true, msg: "" };
-      }
-      return { result: false, msg: translateError(data.error) };
-    } catch {
-      return { result: false, msg: "Impossible de contacter le serveur." };
-    }
+  const deleteReward = async (id) => {
+    const res = await apiRequest("DELETE", ENDPOINTS.deleteReward, token, {
+      id,
+    });
+    if (res.result) setReward((prev) => prev.filter((r) => r.id !== id));
+    return { result: res.result, msg: res.msg };
   };
 
   return (
@@ -423,20 +268,20 @@ export function TaskProvider({ children }) {
         mailPartenaire,
         rewardPartenaire,
         havePartenaire,
-        UpdateToken,
-        AddTask,
-        UpdateTask,
-        UpdateTaskById,
-        DeleteTaskById,
-        AddPoints,
-        UpdateName,
-        UpdateMail,
-        UpdatePassword,
-        ChangePartner,
-        AddReward,
-        EditReward,
-        DeleteReward,
-        GetPartner,
+        updateToken,
+        addTask,
+        updateTask,
+        updateTaskById,
+        deleteTaskById,
+        addPoints,
+        updateName,
+        updateMail,
+        updatePassword,
+        changePartner,
+        addReward,
+        editReward,
+        deleteReward,
+        getPartner,
       }}
     >
       {children}

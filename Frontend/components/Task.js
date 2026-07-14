@@ -10,9 +10,86 @@ import {
 import { useTasks } from "../context/TaskContext";
 import Swipeable from "react-native-gesture-handler/Swipeable";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
+import {
+  formatTimeInput,
+  isValidTime,
+  formatHeureUTC,
+} from "../utils/timeHelpers";
 
 const HEURE_HAUTEUR = 60;
 const SEUIL_COMPACT = 50;
+const SEUIL_AFFICHAGE_POINTS = 30;
+
+// Sous-composant : tout ce qui concerne la modale d'édition d'une tâche
+function TaskEditModal({
+  visible,
+  onClose,
+  initialTitle,
+  initialDebut,
+  initialFin,
+  onSubmit,
+}) {
+  const [title, setTitle] = useState(initialTitle);
+  const [debut, setDebut] = useState(initialDebut);
+  const [fin, setFin] = useState(initialFin);
+
+  const submit = () => onSubmit({ title, debut, fin });
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <View style={styles.overlay}>
+        <View style={styles.popup}>
+          <Text style={styles.popupTitle}>Modifier la tâche</Text>
+
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Titre de la tâche"
+            autoCapitalize="sentences"
+            style={styles.popupInput}
+          />
+
+          <TextInput
+            value={debut}
+            onChangeText={(v) => setDebut(formatTimeInput(v))}
+            placeholder="Heure de début (HH:MM)"
+            keyboardType="numeric"
+            maxLength={5}
+            style={styles.popupInput}
+          />
+
+          <TextInput
+            value={fin}
+            onChangeText={(v) => setFin(formatTimeInput(v))}
+            placeholder="Heure de fin (HH:MM)"
+            keyboardType="numeric"
+            maxLength={5}
+            style={styles.popupInput}
+          />
+
+          <Pressable
+            onPress={submit}
+            style={({ pressed }) => [
+              styles.bouton,
+              { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
+            ]}
+          >
+            <Text style={{ fontSize: 17, fontWeight: "600" }}>Enregistrer</Text>
+          </Pressable>
+
+          <Pressable onPress={onClose}>
+            <Text style={styles.annuler}>Annuler</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
 
 export default function Task({
   text,
@@ -24,121 +101,104 @@ export default function Task({
   duree = 1,
   isNarrow = false,
   isPending = false,
-  onError,
+  onError = () => {},
 }) {
   const [checked, setChecked] = useState(valid);
-  const { UpdateTask, DeleteTaskById, UpdateTaskById, AddPoints } = useTasks();
+  const { updateTask, deleteTaskById, updateTaskById, addPoints } = useTasks();
   const swipeableRef = useRef(null);
-
   const [modalEdit, setModalEdit] = useState(false);
-  const [newTitle, setNewTitle] = useState(text);
-  const [newDebut, setNewDebut] = useState("");
-  const [newFin, setNewFin] = useState("");
-  const [editError, setEditError] = useState("");
 
   const cardHeight = HEURE_HAUTEUR * duree;
   const isCompact = cardHeight < SEUIL_COMPACT;
 
-  const formatHeure = (iso) => {
-    const d = new Date(iso);
-    return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-  };
-
-  // Insère automatiquement le ":" après les 2 premiers chiffres
-  const formatTimeInput = (value) => {
-    const digits = value.replace(/\D/g, "");
-    if (digits.length <= 2) return digits;
-    return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
-  };
-
-  const isValidTime = (time) => /^([01]\d|2[0-3]):([0-5]\d)$/.test(time);
-
-  const Check = async () => {
+  const checkTask = async () => {
     if (isPending) return;
+
     setChecked(!checked);
-    const pointsRes = await AddPoints(checked ? 0 - point : point);
+
+    const pointsRes = await addPoints(checked ? -point : point);
     if (!pointsRes.result) {
-      console.log("1");
       setChecked(checked);
-      onError?.(pointsRes.msg);
+      onError(pointsRes.msg);
       return;
     }
-    const taskRes = await UpdateTask(id);
+
+    const taskRes = await updateTask(id);
     if (!taskRes.result) {
+      // Les points ont déjà été crédités côté serveur à ce stade : on prévient
+      // clairement que la coche n'a pas pu être enregistrée pour éviter toute confusion.
       setChecked(checked);
-      onError?.(taskRes.msg);
+      onError(
+        `${taskRes.msg} (les points ont déjà été appliqués, réessaie de cocher la tâche)`,
+      );
     }
   };
 
-  const Delete = async () => {
-    console.log("DELETE déclenché pour id =", id);
+  const deleteTask = async () => {
     if (checked) {
-      const pointsRes = await AddPoints(0 - point);
+      const pointsRes = await addPoints(-point);
       if (!pointsRes.result) {
-        onError?.(pointsRes.msg);
+        onError(pointsRes.msg);
         return;
       }
     }
-    const res = await DeleteTaskById(id);
+
+    const res = await deleteTaskById(id);
     if (!res.result) {
-      onError?.(res.msg);
+      onError(res.msg);
     }
   };
 
-  const OpenEdit = () => {
-    setNewTitle(text);
-    setNewDebut(formatHeure(heureDebut));
-    setNewFin(formatHeure(heureFin));
-    setEditError("");
+  const openEditModal = () => {
     setModalEdit(true);
     swipeableRef.current?.close();
   };
 
-  const HandleEdit = async () => {
-    setEditError("");
-    if (!newTitle.trim()) {
-      setEditError("Le titre ne peut pas être vide.");
+  const handleEditSubmit = async ({ title, debut, fin }) => {
+    if (!title.trim()) {
+      onError("Le titre ne peut pas être vide.");
       return;
     }
-    if (!isValidTime(newDebut)) {
-      setEditError("Heure de début invalide (format HH:MM).");
+    if (!isValidTime(debut)) {
+      onError("Heure de début invalide (format HH:MM).");
       return;
     }
-    if (!isValidTime(newFin)) {
-      setEditError("Heure de fin invalide (format HH:MM).");
+    if (!isValidTime(fin)) {
+      onError("Heure de fin invalide (format HH:MM).");
       return;
     }
-    if (newDebut >= newFin) {
-      setEditError("L'heure de fin doit être après l'heure de début.");
+    if (debut >= fin) {
+      onError("L'heure de fin doit être après l'heure de début.");
       return;
     }
 
-    // Conversion "HH:MM" -> ISO, même méthode que addTask (setUTCHours),
+    // Conversion "HH:MM" -> ISO, même méthode que AddTask (setUTCHours),
     // en repartant du jour d'origine de la tâche.
-    const [hD, mD] = newDebut.split(":").map(Number);
-    const [hF, mF] = newFin.split(":").map(Number);
+    const [heureDebutH, heureDebutM] = debut.split(":").map(Number);
+    const [heureFinH, heureFinM] = fin.split(":").map(Number);
 
     const debutISO = new Date(heureDebut);
-    debutISO.setUTCHours(hD, mD, 0, 0);
+    debutISO.setUTCHours(heureDebutH, heureDebutM, 0, 0);
 
     const finISO = new Date(heureFin);
-    finISO.setUTCHours(hF, mF, 0, 0);
+    finISO.setUTCHours(heureFinH, heureFinM, 0, 0);
 
-    const res = await UpdateTaskById(
+    const res = await updateTaskById(
       id,
-      newTitle.trim(),
+      title.trim(),
       debutISO.toISOString(),
       finISO.toISOString(),
     );
     if (!res.result) {
-      setEditError(res.msg);
+      onError(res.msg);
       return;
     }
+
     setModalEdit(false);
   };
 
   const renderLeftActions = () => (
-    <Pressable onPress={Delete} style={styles.delete_task}>
+    <Pressable onPress={deleteTask} style={styles.delete_task}>
       <FontAwesome
         style={{ marginLeft: 15 }}
         name={"trash"}
@@ -149,7 +209,7 @@ export default function Task({
   );
 
   const renderRightActions = () => (
-    <Pressable onPress={OpenEdit} style={styles.edit_task}>
+    <Pressable onPress={openEditModal} style={styles.edit_task}>
       <FontAwesome
         style={{ marginRight: 15 }}
         name={"pencil"}
@@ -168,10 +228,10 @@ export default function Task({
         leftThreshold={200}
         rightThreshold={200}
         onSwipeableLeftOpen={() => {
-          Delete();
+          deleteTask();
           swipeableRef.current?.close();
         }}
-        onSwipeableRightOpen={OpenEdit}
+        onSwipeableRightOpen={openEditModal}
       >
         <Pressable
           style={({ pressed }) => [
@@ -180,7 +240,6 @@ export default function Task({
               height: cardHeight,
               padding: isCompact ? 4 : 12,
               flexDirection: isNarrow ? "column" : "row",
-
               backgroundColor: pressed
                 ? "#fcfcfc"
                 : checked
@@ -188,7 +247,7 @@ export default function Task({
                   : "#ffffff",
             },
           ]}
-          onPress={Check}
+          onPress={checkTask}
         >
           <View
             style={[
@@ -239,12 +298,12 @@ export default function Task({
 
             {!isCompact && (
               <Text style={styles.hours}>
-                {formatHeure(heureDebut)} – {formatHeure(heureFin)}
+                {formatHeureUTC(heureDebut)} – {formatHeureUTC(heureFin)}
               </Text>
             )}
           </View>
 
-          {cardHeight > 30 && !isNarrow && (
+          {cardHeight > SEUIL_AFFICHAGE_POINTS && !isNarrow && (
             <Text style={checked ? styles.pointTrue : styles.pointFalse}>
               + {point} pts
             </Text>
@@ -252,73 +311,14 @@ export default function Task({
         </Pressable>
       </Swipeable>
 
-      <Modal
+      <TaskEditModal
         visible={modalEdit}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setModalEdit(false)}
-      >
-        <View style={styles.overlay}>
-          <View style={styles.popup}>
-            <Text style={styles.popupTitle}>Modifier la tâche</Text>
-
-            <TextInput
-              value={newTitle}
-              onChangeText={(v) => {
-                setNewTitle(v);
-                setEditError("");
-              }}
-              placeholder="Titre de la tâche"
-              autoCapitalize="sentences"
-              style={styles.popupInput}
-            />
-
-            <TextInput
-              value={newDebut}
-              onChangeText={(v) => {
-                setNewDebut(formatTimeInput(v));
-                setEditError("");
-              }}
-              placeholder="Heure de début (HH:MM)"
-              keyboardType="numeric"
-              maxLength={5}
-              style={styles.popupInput}
-            />
-
-            <TextInput
-              value={newFin}
-              onChangeText={(v) => {
-                setNewFin(formatTimeInput(v));
-                setEditError("");
-              }}
-              placeholder="Heure de fin (HH:MM)"
-              keyboardType="numeric"
-              maxLength={5}
-              style={styles.popupInput}
-            />
-
-            {editError ? (
-              <Text style={styles.errorText}>{editError}</Text>
-            ) : null}
-
-            <Pressable
-              onPress={HandleEdit}
-              style={({ pressed }) => [
-                styles.bouton,
-                { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-              ]}
-            >
-              <Text style={{ fontSize: 17, fontWeight: "600" }}>
-                Enregistrer
-              </Text>
-            </Pressable>
-
-            <Pressable onPress={() => setModalEdit(false)}>
-              <Text style={styles.annuler}>Annuler</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setModalEdit(false)}
+        initialTitle={text}
+        initialDebut={formatHeureUTC(heureDebut)}
+        initialFin={formatHeureUTC(heureFin)}
+        onSubmit={handleEditSubmit}
+      />
     </>
   );
 }
@@ -450,10 +450,5 @@ const styles = StyleSheet.create({
     color: "#999",
     fontSize: 13,
     marginTop: 4,
-  },
-  errorText: {
-    color: "#E24B4A",
-    fontSize: 12,
-    textAlign: "center",
   },
 });
