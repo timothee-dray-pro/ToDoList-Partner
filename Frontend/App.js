@@ -18,7 +18,7 @@ import Signin from "./screens/stacks/Signin";
 import Signup from "./screens/stacks/Signup";
 import CustomRecompense from "./screens/stacks/CustomRecompense";
 
-import { TaskProvider } from "./context/TaskContext";
+import { AppProvider } from "./context/AppContext";
 import { ToastProvider } from "./context/ToastContext";
 
 const Tab = createBottomTabNavigator();
@@ -56,8 +56,8 @@ function Tabs() {
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ToastProvider>
-        <TaskProvider>
+      <AppProvider>
+        <ToastProvider>
           <NavigationContainer>
             <Stack.Navigator screenOptions={{ headerShown: false }}>
               <Stack.Screen name="Tabs" component={Tabs} />
@@ -74,8 +74,8 @@ export default function App() {
               />
             </Stack.Navigator>
           </NavigationContainer>
-        </TaskProvider>
-      </ToastProvider>
+        </ToastProvider>
+      </AppProvider>
     </GestureHandlerRootView>
   );
 }

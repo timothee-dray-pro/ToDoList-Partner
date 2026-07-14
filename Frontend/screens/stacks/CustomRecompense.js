@@ -1,8 +1,8 @@
-import { StyleSheet, View, ScrollView } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Selector from "../../components/Selector";
 import { useEffect, useState } from "react";
 import Recompense from "../../components/Recompense";
-import { useTasks } from "../../context/TaskContext";
+import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import {
   COLORS,
@@ -13,6 +13,7 @@ import {
   Card,
   TextField,
   ScreenHeader,
+  ScreenBody,
 } from "../../components/ui";
 
 const RECOMPENSE_NOM_LONGUEUR_MAX = 30;
@@ -23,7 +24,7 @@ const EMOJIS_PROPOSES = ["🎬", "🍕", "🎲", "🧖‍♀️", "✈️", "�
 const POINTS_PROPOSES = [50, 100, 200, 300, 500];
 
 export default function CustomRecompensesScreen({ navigation }) {
-  const { token, prenomPartenaire, reward, addReward, editReward } = useTasks();
+  const { token, prenomPartenaire, reward, addReward, editReward } = useApp();
   const { showToast } = useToast();
 
   const [edit, setEdit] = useState(false);
@@ -109,11 +110,7 @@ export default function CustomRecompensesScreen({ navigation }) {
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        style={styles.body}
-        contentContainerStyle={styles.bodyContent}
-      >
+      <ScreenBody>
         {/* Formulaire d'ajout / de modification */}
         <View style={styles.section}>
           <AppText variant="label">
@@ -183,23 +180,12 @@ export default function CustomRecompensesScreen({ navigation }) {
             />
           ))}
         </View>
-      </ScrollView>
+      </ScreenBody>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {
-    backgroundColor: COLORS.background,
-    borderTopLeftRadius: SPACING.lg,
-    borderTopRightRadius: SPACING.lg,
-    marginTop: -SPACING.lg,
-    flex: 1,
-  },
-  bodyContent: {
-    padding: SPACING.xl,
-    paddingBottom: 50,
-  },
   section: {
     gap: SPACING.md,
     marginBottom: SPACING.lg,

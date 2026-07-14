@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { useTasks } from "../../context/TaskContext";
+import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import { useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -54,7 +54,7 @@ const validateSignupForm = ({ name, email, password, confirmPassword }) => {
 };
 
 export default function Signup({ navigation }) {
-  const { updateToken } = useTasks();
+  const { updateToken } = useApp();
   const { showToast } = useToast();
 
   const [name, setName] = useState("");

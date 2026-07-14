@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useEffect, useState, useMemo } from "react";
 import SelectorButtons from "../../components/SelectorButtons";
-import { useTasks } from "../../context/TaskContext";
+import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import { formatTimeInput, isValidTime } from "../../utils/timeHelpers";
 import {
@@ -77,7 +77,7 @@ export default function AddTaskScreen({ navigation }) {
   const [heureFin, setHeureFin] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const { addTask: addTaskToServer, token } = useTasks();
+  const { addTask: addTaskToServer, token } = useApp();
   const { showToast } = useToast();
 
   useEffect(() => {

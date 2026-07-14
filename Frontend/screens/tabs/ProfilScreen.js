@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View, ScrollView } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
-import { useTasks } from "../../context/TaskContext";
+import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import {
   isValidEmail,
@@ -74,7 +74,7 @@ export default function ProfilScreen({ navigation }) {
     updateName,
     updateMail,
     updatePassword,
-  } = useTasks();
+  } = useApp();
   const { showToast } = useToast();
 
   useEffect(() => {

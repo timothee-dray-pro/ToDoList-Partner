@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View, Text, Linking, Platform } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
-import { useTasks } from "../context/TaskContext";
+import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import {
   COLORS,
@@ -43,7 +43,7 @@ export default function Recompense({
   id = "",
   edit = {},
 }) {
-  const { addPoints, deleteReward } = useTasks();
+  const { addPoints, deleteReward } = useApp();
   const { showToast } = useToast();
   // On tire une couleur au hasard une seule fois, pas à chaque re-render
   const [couleur] = useState(

@@ -2,12 +2,12 @@ import { StyleSheet, View } from "react-native";
 import TitleBar from "../../components/TitleBar";
 import { useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useTasks } from "../../context/TaskContext";
+import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import { COLORS, RADIUS, SPACING, AppText, Button } from "../../components/ui";
 
 export default function Authentification({ navigation }) {
-  const { updateToken } = useTasks();
+  const { updateToken } = useApp();
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -16,6 +16,11 @@ export default function Authentification({ navigation }) {
 
       if (token) {
         const res = await updateToken(token);
+
+        if (res && res.result === false) {
+          showToast("Votre session a expiré, veuillez vous reconnecter.");
+          return;
+        }
 
         navigation.replace("Tabs");
       }

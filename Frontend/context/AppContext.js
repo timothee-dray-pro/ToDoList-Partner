@@ -2,9 +2,16 @@ import { createContext, useContext, useState, useEffect, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiRequest, ENDPOINTS } from "../services/taskApi";
 
-const TaskContext = createContext();
+const AppContext = createContext();
 
-export function TaskProvider({ children }) {
+// Contexte central de l'app : identité de l'utilisateur, ses tâches, ses
+// points, ses récompenses, et celles de son partenaire. Tout reste dans un
+// seul fichier volontairement — les 5 appels de chargement initial sont
+// enchaînés séquentiellement (voir loadData) pour éviter les
+// "Network request failed" aléatoires que provoquent plusieurs requêtes
+// HTTPS concurrentes sur React Native. Séparer en plusieurs contextes
+// indépendants aurait cassé ce séquencement.
+export function AppProvider({ children }) {
   const [taches, setTaches] = useState([]);
   const [points, setPoints] = useState(0);
   const [prenom, setPrenom] = useState("");
@@ -269,7 +276,7 @@ export function TaskProvider({ children }) {
   };
 
   return (
-    <TaskContext.Provider
+    <AppContext.Provider
       value={{
         taches,
         points,
@@ -298,8 +305,8 @@ export function TaskProvider({ children }) {
       }}
     >
       {children}
-    </TaskContext.Provider>
+    </AppContext.Provider>
   );
 }
 
-export const useTasks = () => useContext(TaskContext);
+export const useApp = () => useContext(AppContext);

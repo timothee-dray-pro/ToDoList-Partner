@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { useTasks } from "../../context/TaskContext";
+import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import { apiRequest, ENDPOINTS } from "../../services/taskApi";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -18,7 +18,7 @@ const EMAIL_LONGUEUR_MAX = 100;
 const MOT_DE_PASSE_LONGUEUR_MAX = 64;
 
 export default function Signin({ navigation }) {
-  const { updateToken } = useTasks();
+  const { updateToken } = useApp();
   const { showToast } = useToast();
 
   const [email, setEmail] = useState("");

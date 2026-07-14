@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { Pressable, View, Text, StyleSheet } from "react-native";
-import { useTasks } from "../context/TaskContext";
+import { useApp } from "../context/AppContext";
 import Swipeable from "react-native-gesture-handler/Swipeable";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import {
@@ -81,7 +81,7 @@ export default function Task({
   onError = () => {},
 }) {
   const [checked, setChecked] = useState(valid);
-  const { updateTask, deleteTaskById, updateTaskById, addPoints } = useTasks();
+  const { updateTask, deleteTaskById, updateTaskById, addPoints } = useApp();
   const swipeableRef = useRef(null);
   const [modalEdit, setModalEdit] = useState(false);
 

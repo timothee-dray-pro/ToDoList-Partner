@@ -1,7 +1,7 @@
 import { StyleSheet, View, ScrollView } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import Recompense from "../../components/Recompense";
-import { useTasks } from "../../context/TaskContext";
+import { useApp } from "../../context/AppContext";
 import { useEffect } from "react";
 import {
   COLORS,
@@ -17,7 +17,7 @@ function formatNumber(n) {
 }
 
 export default function RecompenseScreen({ navigation }) {
-  const { points, token, rewardPartenaire, havePartenaire } = useTasks();
+  const { points, token, rewardPartenaire, havePartenaire } = useApp();
 
   useEffect(() => {
     if (!token) navigation.replace("Authentification");

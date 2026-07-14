@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import DayCalendar from "../../components/DayCalendar";
 import { useEffect } from "react";
-import { useTasks } from "../../context/TaskContext";
+import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import {
   COLORS,
@@ -12,7 +12,7 @@ import {
 } from "../../components/ui";
 
 export default function HomeScreen({ navigation }) {
-  const { taches, token, prenom } = useTasks();
+  const { taches, token, prenom } = useApp();
   const { showToast } = useToast();
 
   useEffect(() => {

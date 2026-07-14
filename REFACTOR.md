@@ -1,4 +1,3 @@
-Corriger les erreurs si le token est pas le bon
 mettre a jour le taskcontext, avoir un usercontext etc...
 Mettre comme sur netflix le flou quand ca charge, gerer le cas ou pas de connection internet dutout
 Gerer bug visuel au niveau des inputs, avec les placeholder et la taille des inputs
@@ -11,3 +10,5 @@ Finir la page Profil
 Exploiter + en profondeur les fonctions partenaire
 Augmenter le nombre de charactere possible a mettre dans le add task
 Ajouter des animations de transitions dans les pages
+
+Passer en .tsx
