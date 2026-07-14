@@ -1,17 +1,21 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View, Text, TextInput } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
-import { postJSON } from "../../services/api";
+import { apiRequest, ENDPOINTS } from "../../services/taskApi";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  COLORS,
+  SPACING,
+  AppText,
+  Button,
+  TextField,
+  ScreenHeader,
+} from "../../components/ui";
 
-// Traduction des codes d'erreur renvoyés par l'API en messages lisibles
-const MESSAGES_ERREUR_API = {
-  "Missing fields": "Tous les champs sont obligatoires.",
-  "User not found": "Aucun compte trouvé avec cet email.",
-  "Wrong password": "Mot de passe incorrect.",
-};
+const EMAIL_LONGUEUR_MAX = 100;
+const MOT_DE_PASSE_LONGUEUR_MAX = 64;
 
 export default function Signin({ navigation }) {
   const { updateToken } = useTasks();
@@ -19,6 +23,7 @@ export default function Signin({ navigation }) {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const signinRequest = async () => {
     if (!email.trim() || !password.trim()) {
@@ -26,40 +31,33 @@ export default function Signin({ navigation }) {
       return;
     }
 
-    const { networkError, data } = await postJSON("/user/signin", {
+    setIsLoading(true);
+
+    // Pas de token à ce stade : signin est une route publique
+    const res = await apiRequest("POST", ENDPOINTS.signin, "", {
       mail: email,
       password,
     });
 
-    if (networkError) {
-      showToast("Impossible de contacter le serveur, vérifie ta connexion.");
+    setIsLoading(false);
+
+    if (!res.result) {
+      showToast(res.msg);
       return;
     }
 
-    if (!data.result) {
-      showToast(
-        MESSAGES_ERREUR_API[data.error] ??
-          "Une erreur est survenue, réessaie plus tard.",
-      );
-      return;
-    }
-
-    await updateToken(data.token);
-    await AsyncStorage.setItem("token", data.token);
+    await updateToken(res.data.token);
+    await AsyncStorage.setItem("token", res.data.token);
     navigation.replace("Tabs");
   };
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()}>
-          <Text style={{ color: "#dddbf6" }}>{"< Retour"}</Text>
-        </Pressable>
-        <Text style={styles.title}>Bon retour 👋</Text>
-        <Text style={{ color: "#dddbf6" }}>
-          Connecte-toi pour retrouver tes tâches
-        </Text>
-      </View>
+      <ScreenHeader
+        title="Bon retour 👋"
+        subtitle="Connecte-toi pour retrouver tes tâches"
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAwareScrollView
         contentContainerStyle={styles.body}
@@ -68,56 +66,47 @@ export default function Signin({ navigation }) {
         enableOnAndroid={true}
         extraScrollHeight={20}
       >
-        <View>
-          <Text style={styles.text}>Email</Text>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            style={styles.input}
-            placeholder="ton@email.com"
-            keyboardType="email-address"
-            autoCorrect={false}
-            autoCapitalize="none"
-            maxLength={100}
-          />
-        </View>
+        <TextField
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="ton@email.com"
+          keyboardType="email-address"
+          autoCorrect={false}
+          autoCapitalize="none"
+          maxLength={EMAIL_LONGUEUR_MAX}
+        />
 
-        <View>
-          <Text style={styles.text}>Mot de passe</Text>
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            style={styles.input}
-            secureTextEntry={true}
-            placeholder="••••••••"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={64}
-          />
-        </View>
+        <TextField
+          label="Mot de passe"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          placeholder="••••••••"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={MOT_DE_PASSE_LONGUEUR_MAX}
+        />
 
-        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-          <Text style={{ color: "#8b83df", fontWeight: "600" }}>
+        <View style={styles.forgotRow}>
+          <AppText variant="label" style={styles.link}>
             Mot de passe oublié ?
-          </Text>
+          </AppText>
         </View>
 
-        <Pressable
+        <Button
+          label="Se connecter"
           onPress={signinRequest}
-          style={({ pressed }) => [
-            styles.bouton,
-            { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-          ]}
-        >
-          <Text style={{ fontSize: 20, fontWeight: "700" }}>Se connecter</Text>
-        </Pressable>
+          variant="primary"
+          loading={isLoading}
+        />
 
-        <View style={{ flexDirection: "row", justifyContent: "center" }}>
-          <Text>Pas encore de compte ? </Text>
+        <View style={styles.footer}>
+          <AppText variant="body">Pas encore de compte ? </AppText>
           <Pressable onPress={() => navigation.push("Signup")}>
-            <Text style={{ color: "#8b83df", fontWeight: "600" }}>
+            <AppText variant="body" style={styles.link}>
               S'inscrire
-            </Text>
+            </AppText>
           </Pressable>
         </View>
       </KeyboardAwareScrollView>
@@ -126,44 +115,22 @@ export default function Signin({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    height: 150,
-    backgroundColor: "#7F77DD",
-    paddingLeft: 30,
-    paddingBottom: 20,
-    justifyContent: "flex-end",
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: "500",
-    color: "white",
-    marginTop: 15,
-  },
   body: {
-    marginTop: "30%",
-    padding: 30,
-    gap: 20,
+    padding: SPACING.xl,
+    paddingTop: 60,
+    gap: SPACING.lg,
     paddingBottom: 60,
   },
-  input: {
-    backgroundColor: "white",
-    borderWidth: 1,
-    borderColor: "#cfcfcd",
-    borderRadius: 12,
-    padding: 15,
-    height: 55,
-    fontSize: 20,
+  forgotRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
   },
-  bouton: {
-    alignItems: "center",
+  footer: {
+    flexDirection: "row",
     justifyContent: "center",
-    padding: 12,
-    borderColor: "#000",
-    borderWidth: 1,
-    borderRadius: 13,
   },
-  text: {
-    fontSize: 20,
+  link: {
+    color: COLORS.primary,
     fontWeight: "600",
   },
 });

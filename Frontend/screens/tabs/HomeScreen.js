@@ -1,8 +1,15 @@
-import { Pressable, StyleSheet, View, Text } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import DayCalendar from "../../components/DayCalendar";
 import { useEffect } from "react";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
+import {
+  COLORS,
+  RADIUS,
+  SPACING,
+  AppText,
+  ScreenHeader,
+} from "../../components/ui";
 
 export default function HomeScreen({ navigation }) {
   const { taches, token, prenom } = useTasks();
@@ -12,35 +19,42 @@ export default function HomeScreen({ navigation }) {
     if (!token) navigation.replace("Authentification");
   }, [token]);
 
+  const prenomCapitalise = prenom
+    ? prenom[0].toUpperCase() + prenom.slice(1)
+    : "";
+
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.header}>
-        <Text style={styles.title}>
-          Bonjour {prenom?.[0]?.toUpperCase() + prenom?.slice(1)} 👋
-        </Text>
-      </View>
+      <ScreenHeader title={`Bonjour ${prenomCapitalise} 👋`} />
 
+      {/* Raccourci vers la création d'une tâche */}
       <Pressable
         onPress={() => navigation.navigate("AddTask")}
         style={({ pressed }) => [
-          styles.nouvelle_tache,
-          { backgroundColor: pressed ? "#463ea3" : "#534ab7" },
+          styles.nouvelleTache,
+          {
+            backgroundColor: pressed
+              ? COLORS.primaryPressed
+              : COLORS.primaryDark,
+          },
         ]}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <View style={styles.bouton_plus}>
-            <Text style={{ color: "white", fontSize: 20 }}>+</Text>
+        <View style={styles.nouvelleTacheLeft}>
+          <View style={styles.plusButton}>
+            <AppText style={styles.plusChar}>+</AppText>
           </View>
           <View>
-            <Text style={{ color: "white", fontSize: 18 }}>
+            <AppText variant="heading" onDark>
               Ajouter une tâche
-            </Text>
-            <Text style={{ color: "#a8a4d0", fontSize: 14 }}>
+            </AppText>
+            <AppText variant="caption" style={styles.subtitle}>
               Gagne des points en faisant tes{"\n"}tâches
-            </Text>
+            </AppText>
           </View>
         </View>
-        <Text style={{ color: "#a8a4d0", fontSize: 15 }}>{">"}</Text>
+        <AppText variant="body" style={styles.chevron}>
+          {">"}
+        </AppText>
       </Pressable>
 
       {/* Calendrier : place les tâches du contexte par heure */}
@@ -52,34 +66,36 @@ export default function HomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    height: 150,
-    backgroundColor: "#7F77DD",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    paddingTop: 30,
-    fontSize: 30,
-    fontWeight: "500",
-    color: "white",
-  },
-  nouvelle_tache: {
+  nouvelleTache: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginLeft: 25,
-    marginRight: 25,
-    marginTop: -11,
+    marginHorizontal: 25,
+    marginTop: -SPACING.md,
     padding: 15,
-    borderRadius: 20,
+    borderRadius: RADIUS.lg,
   },
-  bouton_plus: {
-    backgroundColor: "#6d65c2",
+  nouvelleTacheLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+  },
+  plusButton: {
+    backgroundColor: COLORS.primary,
     width: 30,
     height: 30,
-    borderRadius: 50,
+    borderRadius: RADIUS.round,
     alignItems: "center",
     justifyContent: "center",
+  },
+  plusChar: {
+    color: COLORS.white,
+    fontSize: 20,
+  },
+  subtitle: {
+    color: COLORS.textOnPrimaryMuted,
+  },
+  chevron: {
+    color: COLORS.textOnPrimaryMuted,
   },
 });

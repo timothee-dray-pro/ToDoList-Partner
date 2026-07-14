@@ -1,17 +1,21 @@
 import { useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  Text,
-  Linking,
-  Platform,
-} from "react-native";
+import { StyleSheet, View, Text, Linking, Platform } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import { useTasks } from "../context/TaskContext";
 import { useToast } from "../context/ToastContext";
+import {
+  COLORS,
+  RADIUS,
+  SPACING,
+  Card,
+  Button,
+  IconButton,
+  Badge,
+  AppText,
+} from "./ui";
 
-const COULEURS = ["#fbeaf0", "#faefda", "#eeedff", "#e1f6ef", "#e6f1fb"];
+// Couleurs pastel pour le fond de l'emoji — purement décoratif
+const COULEURS_EMOJI = ["#fbeaf0", "#faefda", "#eeedff", "#e1f6ef", "#e6f1fb"];
 
 function getRandomInt(max) {
   return Math.floor(Math.random() * max);
@@ -20,11 +24,13 @@ function getRandomInt(max) {
 // Partie commune aux deux affichages (normal / custom) : l'emoji + le titre
 function EnTeteRecompense({ emoji, title, couleur }) {
   return (
-    <View style={styles.leftside}>
+    <View style={styles.leftSide}>
       <View style={[styles.emoji, { backgroundColor: couleur }]}>
         <Text style={{ fontSize: 20 }}>{emoji}</Text>
       </View>
-      <Text style={styles.title}>{title}</Text>
+      <AppText variant="heading" style={styles.title}>
+        {title}
+      </AppText>
     </View>
   );
 }
@@ -40,7 +46,9 @@ export default function Recompense({
   const { addPoints, deleteReward } = useTasks();
   const { showToast } = useToast();
   // On tire une couleur au hasard une seule fois, pas à chaque re-render
-  const [couleur] = useState(COULEURS[getRandomInt(COULEURS.length)]);
+  const [couleur] = useState(
+    COULEURS_EMOJI[getRandomInt(COULEURS_EMOJI.length)],
+  );
 
   const obtenirRecompense = async () => {
     const supported = await Linking.canOpenURL("sms:");
@@ -65,12 +73,17 @@ export default function Recompense({
     }
   };
 
+  // Mode "custom" : la vue d'édition depuis l'écran Mes récompenses
   if (custom) {
     return (
-      <View style={styles.body}>
+      <Card style={styles.card} padded={false}>
         <EnTeteRecompense emoji={emoji} title={title} couleur={couleur} />
-        <View style={{ flexDirection: "row", gap: 5 }}>
-          <Pressable
+
+        <View style={styles.actions}>
+          <IconButton
+            size={40}
+            color={COLORS.primaryLight}
+            style={styles.squareButton}
             onPress={() => {
               edit.setEmoji(emoji);
               edit.setPointRecompense(point);
@@ -78,111 +91,80 @@ export default function Recompense({
               edit.setName(title);
               edit.setId(id);
             }}
-            style={({ pressed }) => [
-              styles.custom_bouton,
-              { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-            ]}
           >
-            <FontAwesome name={"edit"} size={20} color={"#57509a"} />
-          </Pressable>
-          <Pressable
+            <FontAwesome name={"edit"} size={20} color={COLORS.primaryDark} />
+          </IconButton>
+
+          <IconButton
+            size={40}
+            color={COLORS.dangerBackground}
+            style={styles.squareButton}
             onPress={() => deleteReward(id)}
-            style={({ pressed }) => [
-              styles.custom_bouton,
-              { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-            ]}
           >
-            <FontAwesome name={"trash"} size={20} color={"red"} />
-          </Pressable>
+            <FontAwesome name={"trash"} size={20} color={COLORS.danger} />
+          </IconButton>
         </View>
-      </View>
+      </Card>
     );
   }
 
+  // Mode normal : la récompense qu'on peut échanger contre ses points
   return (
-    <View style={styles.body}>
+    <Card style={styles.card} padded={false}>
       <EnTeteRecompense emoji={emoji} title={title} couleur={couleur} />
-      <View style={{ alignItems: "center", gap: 10 }}>
-        <Text style={styles.points}>{point} pts</Text>
-        <Pressable
+
+      <View style={styles.rightSide}>
+        <Badge tone="neutral">{point} pts</Badge>
+        <Button
+          label="Obtenir"
           onPress={obtenirRecompense}
-          style={({ pressed }) => [
-            styles.bouton,
-            { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-          ]}
-        >
-          <Text style={{ fontSize: 18, fontWeight: 500 }}>Obtenir</Text>
-        </Pressable>
+          variant="secondary"
+          style={styles.getButton}
+        />
       </View>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {
-    margin: 5,
-    padding: 15,
-
+  card: {
+    marginVertical: SPACING.xs,
+    padding: SPACING.md,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-
-    borderWidth: 1,
-    borderColor: "#e4e4e4",
-    borderRadius: 15,
-
-    backgroundColor: "white",
-
-    flex: 1,
   },
-
-  leftside: {
+  leftSide: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 20,
+    gap: SPACING.md,
     flex: 1,
   },
-
   emoji: {
     alignItems: "center",
     justifyContent: "center",
-
     height: 50,
     width: 50,
-    borderRadius: 14,
+    borderRadius: RADIUS.lg,
   },
-
   title: {
-    fontSize: 18,
-    fontWeight: 500,
     flexShrink: 1,
     flexWrap: "wrap",
   },
-
-  points: {
-    color: "#973052",
-    fontSize: 18,
-    fontWeight: 500,
-  },
-
-  bouton: {
-    borderWidth: 1,
-    borderColor: "#e3e3e3",
-
-    borderRadius: 10,
-    paddingLeft: 15,
-    paddingRight: 15,
-    paddingTop: 8,
-    paddingBottom: 8,
-  },
-
-  custom_bouton: {
-    borderColor: "#c6c6c6",
-    borderWidth: 1,
-    borderRadius: 10,
-    justifyContent: "center",
+  rightSide: {
     alignItems: "center",
-    height: 40,
-    width: 40,
+    gap: SPACING.sm,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: SPACING.xs,
+  },
+  // IconButton est rond par défaut ; ici on veut des carrés arrondis
+  squareButton: {
+    borderRadius: RADIUS.md,
+  },
+  getButton: {
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
   },
 });

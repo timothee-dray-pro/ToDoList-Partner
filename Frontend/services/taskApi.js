@@ -4,6 +4,8 @@
 const url = process.env.EXPO_PUBLIC_URL_BACKEND;
 
 export const ENDPOINTS = {
+  signin: "/user/signin",
+  signup: "/user/signup",
   getUser: "/user/get-user",
   getTasks: "/task/get-tasks",
   getRewards: "/reward/get-rewards",
@@ -76,16 +78,18 @@ async function fetchRetry(input, init, retries = 2, delay = 1500) {
   }
 }
 
-function buildAuthHeaders(token, hasBody) {
-  return hasBody
-    ? { "Content-Type": "application/json", authorization: token }
-    : { authorization: token };
+// Le token est absent sur les routes publiques (signin, signup) : on n'envoie
+// alors pas d'en-tête d'autorisation.
+function buildHeaders(token, hasBody) {
+  const headers = {};
+  if (hasBody) headers["Content-Type"] = "application/json";
+  if (token) headers.authorization = token;
+  return headers;
 }
 
-// Requête générique utilisée par toutes les fonctions du contexte : centralise
-// fetchRetry + parsing JSON + traduction d'erreur, pour ne plus recopier ce
-// squelette dans chaque fonction (AddTask, UpdateName, AddReward, etc. faisaient
-// toutes exactement la même chose avant).
+// Requête générique utilisée par toutes les fonctions du contexte ET par les
+// écrans d'authentification : centralise fetchRetry + parsing JSON + traduction
+// d'erreur, pour ne plus recopier ce squelette partout.
 //
 // - result: true/false selon si l'appel a réussi
 // - msg: message d'erreur déjà traduit en français (vide si succès)
@@ -96,7 +100,7 @@ export async function apiRequest(method, endpoint, token, body) {
   try {
     const res = await fetchRetry(`${url}${endpoint}`, {
       method,
-      headers: buildAuthHeaders(token, hasBody),
+      headers: buildHeaders(token, hasBody),
       body: hasBody ? JSON.stringify(body) : undefined,
     });
 

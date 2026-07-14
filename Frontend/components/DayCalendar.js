@@ -1,10 +1,13 @@
-import { View, Text, ScrollView, StyleSheet, Pressable } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable } from "react-native";
 import Task from "./Task";
 import useCalendarDay from "../hooks/useCalendarDay";
 import { formatDayHeader } from "../utils/dateHelpers";
+import { COLORS, RADIUS, SPACING, AppText } from "./ui";
 
 // Composant vide par défaut pour éviter un crash si personne ne passe onError
 const NOOP = () => {};
+
+const LARGEUR_COLONNE_HEURES = 46;
 
 export default function DayCalendar({ taches = [], onError = NOOP }) {
   const {
@@ -23,30 +26,32 @@ export default function DayCalendar({ taches = [], onError = NOOP }) {
 
   return (
     <View style={{ flex: 1 }}>
-      {/* Header navigation */}
+      {/* Navigation entre les jours */}
       <View style={styles.navHeader}>
-        <Pressable onPress={goToPreviousDay} style={styles.navBtn}>
-          <Text style={styles.navArrow}>‹</Text>
+        <Pressable onPress={goToPreviousDay} style={styles.navButton}>
+          <AppText style={styles.navArrow}>‹</AppText>
         </Pressable>
 
         <View style={styles.navCenter}>
-          <Text style={styles.navDate}>{formatDayHeader(selectedDate)}</Text>
-          {isToday && <Text style={styles.navToday}>Aujourd'hui</Text>}
-          {isFuture && <Text style={styles.navFuture}>À venir</Text>}
+          <AppText variant="body" style={styles.navDate}>
+            {formatDayHeader(selectedDate)}
+          </AppText>
+          {isToday && <AppText style={styles.navToday}>Aujourd'hui</AppText>}
+          {isFuture && <AppText style={styles.navFuture}>À venir</AppText>}
         </View>
 
-        <Pressable onPress={goToNextDay} style={styles.navBtn}>
-          <Text style={styles.navArrow}>›</Text>
+        <Pressable onPress={goToNextDay} style={styles.navButton}>
+          <AppText style={styles.navArrow}>›</AppText>
         </Pressable>
       </View>
 
       {/* Bandeau "en attente" pour les jours futurs */}
       {isFuture && (
         <View style={styles.futureBanner}>
-          <Text style={styles.futureBannerText}>
+          <AppText variant="caption" style={styles.futureBannerText}>
             ⏳ Ces tâches sont en attente — elles ne peuvent pas être cochées
             avant leur jour.
-          </Text>
+          </AppText>
         </View>
       )}
 
@@ -56,27 +61,29 @@ export default function DayCalendar({ taches = [], onError = NOOP }) {
       >
         {tachesDuJour.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>
+            <AppText variant="body" style={styles.emptyText}>
               {isFuture
                 ? "Aucune tâche prévue ce jour 📅"
                 : "Aucune tâche ce jour 🎉"}
-            </Text>
+            </AppText>
           </View>
         ) : (
           <View style={{ flexDirection: "row" }}>
-            <View style={{ width: 46 }}>
+            {/* Colonne des heures, à gauche */}
+            <View style={{ width: LARGEUR_COLONNE_HEURES }}>
               {hours.map((hour) => (
                 <View
                   key={hour}
                   style={[styles.hourCell, { height: HEURE_HAUTEUR_PX }]}
                 >
-                  <Text style={styles.hourLabel}>
+                  <AppText variant="caption" style={styles.hourLabel}>
                     {String(hour).padStart(2, "0")}h
-                  </Text>
+                  </AppText>
                 </View>
               ))}
             </View>
 
+            {/* Zone des tâches, positionnées en absolu selon leur heure */}
             <View style={[styles.tasksZone, { height: totalHeight }]}>
               {hours.map((hour) => (
                 <View
@@ -122,77 +129,71 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "#efedf5",
-    backgroundColor: "#ffffff",
+    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.white,
   },
-  navBtn: {
+  navButton: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: "#eeedfe",
+    borderRadius: RADIUS.round,
+    backgroundColor: COLORS.primaryLight,
     alignItems: "center",
     justifyContent: "center",
   },
   navArrow: {
     fontSize: 22,
-    color: "#7F77DD",
+    color: COLORS.primary,
     lineHeight: 26,
   },
   navCenter: {
     alignItems: "center",
   },
   navDate: {
-    fontSize: 15,
     fontWeight: "600",
-    color: "#2d2a4a",
   },
   navToday: {
     fontSize: 11,
-    color: "#7F77DD",
+    color: COLORS.primary,
     fontWeight: "500",
     marginTop: 2,
   },
   navFuture: {
     fontSize: 11,
-    color: "#F59E0B",
+    color: COLORS.warning,
     fontWeight: "500",
     marginTop: 2,
   },
   futureBanner: {
-    backgroundColor: "#FEF3C7",
+    backgroundColor: COLORS.warningBackground,
     borderBottomWidth: 1,
-    borderBottomColor: "#FDE68A",
+    borderBottomColor: COLORS.warningBorder,
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: SPACING.sm,
   },
   futureBannerText: {
-    fontSize: 12,
-    color: "#92400E",
+    color: COLORS.warningText,
     textAlign: "center",
   },
   content: {
-    paddingHorizontal: 12,
+    paddingHorizontal: SPACING.md,
     paddingBottom: 40,
-    paddingTop: 12,
+    paddingTop: SPACING.md,
   },
   emptyContainer: {
     alignItems: "center",
     paddingTop: 60,
   },
   emptyText: {
-    fontSize: 15,
-    color: "#b8b5c7",
+    color: COLORS.textMuted,
     fontStyle: "italic",
   },
   hourCell: {
     justifyContent: "flex-start",
-    paddingTop: 4,
+    paddingTop: SPACING.xs,
   },
   hourLabel: {
-    fontSize: 12,
-    color: "#9e99b5",
     textAlign: "right",
-    paddingRight: 8,
+    paddingRight: SPACING.sm,
   },
   tasksZone: {
     flex: 1,
@@ -203,6 +204,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: "#efedf5",
+    backgroundColor: COLORS.border,
   },
 });

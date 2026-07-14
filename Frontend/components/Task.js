@@ -1,12 +1,5 @@
-import { useRef, useState } from "react";
-import {
-  Pressable,
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TextInput,
-} from "react-native";
+import { useRef, useState, useEffect } from "react";
+import { Pressable, View, Text, StyleSheet } from "react-native";
 import { useTasks } from "../context/TaskContext";
 import Swipeable from "react-native-gesture-handler/Swipeable";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
@@ -15,12 +8,13 @@ import {
   isValidTime,
   formatHeureUTC,
 } from "../utils/timeHelpers";
+import { COLORS, RADIUS, SPACING, FormModal, TextField } from "./ui";
 
 const HEURE_HAUTEUR = 60;
 const SEUIL_COMPACT = 50;
 const SEUIL_AFFICHAGE_POINTS = 30;
 
-// Sous-composant : tout ce qui concerne la modale d'édition d'une tâche
+// Sous-composant : la modale d'édition d'une tâche
 function TaskEditModal({
   visible,
   onClose,
@@ -33,61 +27,44 @@ function TaskEditModal({
   const [debut, setDebut] = useState(initialDebut);
   const [fin, setFin] = useState(initialFin);
 
-  const submit = () => onSubmit({ title, debut, fin });
+  // Si la tâche change (ou qu'on rouvre la modale après une modification),
+  // on repart des valeurs à jour plutôt que de garder l'ancien state.
+  useEffect(() => {
+    if (visible) {
+      setTitle(initialTitle);
+      setDebut(initialDebut);
+      setFin(initialFin);
+    }
+  }, [visible, initialTitle, initialDebut, initialFin]);
 
   return (
-    <Modal
+    <FormModal
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      title="Modifier la tâche"
+      onClose={onClose}
+      onSubmit={() => onSubmit({ title, debut, fin })}
     >
-      <View style={styles.overlay}>
-        <View style={styles.popup}>
-          <Text style={styles.popupTitle}>Modifier la tâche</Text>
-
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder="Titre de la tâche"
-            autoCapitalize="sentences"
-            style={styles.popupInput}
-          />
-
-          <TextInput
-            value={debut}
-            onChangeText={(v) => setDebut(formatTimeInput(v))}
-            placeholder="Heure de début (HH:MM)"
-            keyboardType="numeric"
-            maxLength={5}
-            style={styles.popupInput}
-          />
-
-          <TextInput
-            value={fin}
-            onChangeText={(v) => setFin(formatTimeInput(v))}
-            placeholder="Heure de fin (HH:MM)"
-            keyboardType="numeric"
-            maxLength={5}
-            style={styles.popupInput}
-          />
-
-          <Pressable
-            onPress={submit}
-            style={({ pressed }) => [
-              styles.bouton,
-              { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-            ]}
-          >
-            <Text style={{ fontSize: 17, fontWeight: "600" }}>Enregistrer</Text>
-          </Pressable>
-
-          <Pressable onPress={onClose}>
-            <Text style={styles.annuler}>Annuler</Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+      <TextField
+        value={title}
+        onChangeText={setTitle}
+        placeholder="Titre de la tâche"
+        autoCapitalize="sentences"
+      />
+      <TextField
+        value={debut}
+        onChangeText={(v) => setDebut(formatTimeInput(v))}
+        placeholder="Heure de début (HH:MM)"
+        keyboardType="numeric"
+        maxLength={5}
+      />
+      <TextField
+        value={fin}
+        onChangeText={(v) => setFin(formatTimeInput(v))}
+        placeholder="Heure de fin (HH:MM)"
+        keyboardType="numeric"
+        maxLength={5}
+      />
+    </FormModal>
   );
 }
 
@@ -198,26 +175,33 @@ export default function Task({
   };
 
   const renderLeftActions = () => (
-    <Pressable onPress={deleteTask} style={styles.delete_task}>
+    <Pressable onPress={deleteTask} style={styles.deleteAction}>
       <FontAwesome
         style={{ marginLeft: 15 }}
         name={"trash"}
         size={25}
-        color={"white"}
+        color={COLORS.white}
       />
     </Pressable>
   );
 
   const renderRightActions = () => (
-    <Pressable onPress={openEditModal} style={styles.edit_task}>
+    <Pressable onPress={openEditModal} style={styles.editAction}>
       <FontAwesome
         style={{ marginRight: 15 }}
         name={"pencil"}
         size={25}
-        color={"white"}
+        color={COLORS.white}
       />
     </Pressable>
   );
+
+  const compactCheckbox = isCompact && {
+    height: 12,
+    width: 12,
+    borderRadius: 6,
+    marginRight: 6,
+  };
 
   return (
     <>
@@ -235,16 +219,16 @@ export default function Task({
       >
         <Pressable
           style={({ pressed }) => [
-            styles.contenair,
+            styles.container,
             {
               height: cardHeight,
               padding: isCompact ? 4 : 12,
               flexDirection: isNarrow ? "column" : "row",
               backgroundColor: pressed
-                ? "#fcfcfc"
+                ? COLORS.pressed
                 : checked
-                  ? "#f7f6ff"
-                  : "#ffffff",
+                  ? COLORS.primarySoft
+                  : COLORS.white,
             },
           ]}
           onPress={checkTask}
@@ -253,43 +237,25 @@ export default function Task({
             style={[
               styles.accent,
               {
-                backgroundColor: checked ? "#7F77DD" : "#cbcbcb",
+                backgroundColor: checked ? COLORS.primary : COLORS.border,
                 marginRight: isCompact ? 6 : 12,
               },
             ]}
           />
 
           {checked ? (
-            <View
-              style={[
-                styles.checkboxTrue,
-                isCompact && {
-                  height: 12,
-                  width: 12,
-                  borderRadius: 6,
-                  marginRight: 6,
-                },
-              ]}
-            >
-              <Text style={[styles.char, isCompact && { fontSize: 8 }]}>✓</Text>
+            <View style={[styles.checkboxChecked, compactCheckbox]}>
+              <Text style={[styles.checkMark, isCompact && { fontSize: 8 }]}>
+                ✓
+              </Text>
             </View>
           ) : (
-            <View
-              style={[
-                styles.checkboxFalse,
-                isCompact && {
-                  height: 12,
-                  width: 12,
-                  borderRadius: 6,
-                  marginRight: 6,
-                },
-              ]}
-            />
+            <View style={[styles.checkboxEmpty, compactCheckbox]} />
           )}
 
           <View style={styles.middle}>
             <Text
-              style={checked ? styles.titleChecked : styles.title}
+              style={[styles.title, checked && styles.titleChecked]}
               numberOfLines={1}
               adjustsFontSizeToFit
             >
@@ -304,7 +270,12 @@ export default function Task({
           </View>
 
           {cardHeight > SEUIL_AFFICHAGE_POINTS && !isNarrow && (
-            <Text style={checked ? styles.pointTrue : styles.pointFalse}>
+            <Text
+              style={[
+                styles.points,
+                checked ? styles.pointsChecked : styles.pointsDefault,
+              ]}
+            >
               + {point} pts
             </Text>
           )}
@@ -324,131 +295,92 @@ export default function Task({
 }
 
 const styles = StyleSheet.create({
-  contenair: {
-    marginVertical: 5,
-    padding: 12,
+  container: {
+    marginVertical: SPACING.xs,
+    padding: SPACING.md,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#f3f2f1",
-    borderRadius: 15,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
   },
   accent: {
     width: 4,
     alignSelf: "stretch",
     borderRadius: 2,
-    marginRight: 12,
+    marginRight: SPACING.md,
   },
-  delete_task: {
-    backgroundColor: "#df2b03",
+  deleteAction: {
+    backgroundColor: COLORS.danger,
     marginVertical: 6,
-    borderRadius: 15,
+    borderRadius: RADIUS.lg,
     justifyContent: "center",
     alignItems: "flex-start",
     width: "100%",
     paddingLeft: 15,
   },
-  edit_task: {
-    backgroundColor: "#1D9E75",
+  editAction: {
+    backgroundColor: COLORS.success,
     marginVertical: 6,
-    borderRadius: 15,
+    borderRadius: RADIUS.lg,
     justifyContent: "center",
     alignItems: "flex-end",
     width: "100%",
     paddingRight: 15,
   },
-  checkboxFalse: {
-    backgroundColor: "white",
+  checkboxEmpty: {
+    backgroundColor: COLORS.white,
     borderWidth: 2,
-    borderColor: "#cbcbcb",
-    borderRadius: 50,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.round,
     height: 22,
     width: 22,
-    marginRight: 12,
+    marginRight: SPACING.md,
   },
-  checkboxTrue: {
-    backgroundColor: "#7F77DD",
-    borderRadius: 50,
+  checkboxChecked: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.round,
     height: 22,
     width: 22,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: SPACING.md,
   },
-  char: { color: "white" },
-  middle: { flex: 1 },
+  checkMark: {
+    color: COLORS.white,
+  },
+  middle: {
+    flex: 1,
+  },
   title: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#2d2a4a",
+    color: COLORS.text,
   },
   titleChecked: {
-    fontSize: 14,
-    fontWeight: "600",
     textDecorationLine: "line-through",
-    color: "#646462",
+    color: COLORS.textSecondary,
   },
   hours: {
     fontSize: 11,
-    color: "#9e99b5",
+    color: COLORS.textMuted,
     marginTop: 2,
   },
-  pointFalse: {
-    backgroundColor: "#eeedfe",
-    color: "#7F77DD",
-    borderRadius: 15,
-    fontWeight: "800",
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    marginLeft: 8,
-  },
-  pointTrue: {
-    backgroundColor: "#e1f6ef",
-    color: "#56877b",
-    borderRadius: 15,
-    fontWeight: "800",
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    marginLeft: 8,
-  },
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  popup: {
-    width: 280,
-    padding: 20,
-    backgroundColor: "white",
-    borderRadius: 12,
-    gap: 12,
-  },
-  popupTitle: {
-    fontSize: 16,
-    fontWeight: "500",
-    color: "#333",
-  },
-  popupInput: {
-    backgroundColor: "#f2f2f2",
-    borderWidth: 1,
-    borderColor: "#cfcfcd",
-    borderRadius: 12,
-    padding: 10,
-    fontSize: 14,
-  },
-  bouton: {
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 8,
-    borderColor: "#d2d2d2",
-    borderWidth: 1,
-    borderRadius: 8,
-  },
-  annuler: {
-    textAlign: "center",
-    color: "#999",
+  points: {
+    borderRadius: RADIUS.round,
+    fontWeight: "700",
     fontSize: 13,
-    marginTop: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    marginLeft: SPACING.sm,
+    overflow: "hidden", // nécessaire pour que le borderRadius s'applique sur un Text (iOS)
+  },
+  pointsDefault: {
+    backgroundColor: COLORS.primaryLight,
+    color: COLORS.primaryDark,
+  },
+  pointsChecked: {
+    backgroundColor: COLORS.successBackground,
+    color: COLORS.successText,
   },
 });

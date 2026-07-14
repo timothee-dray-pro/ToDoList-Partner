@@ -1,4 +1,5 @@
 import { StyleSheet, View, Text, Pressable } from "react-native";
+import { COLORS, RADIUS } from "./ui";
 
 // Les paliers de points proposés — un seul endroit à modifier si on veut en ajouter
 const PALIERS_DE_POINTS = [5, 10, 20, 30, 50];
@@ -13,19 +14,9 @@ export default function SelectorButtons({ onChange, value }) {
           <Pressable
             key={palier}
             onPress={() => onChange(palier)}
-            style={
-              isSelected
-                ? styles.bouton_point_selected
-                : styles.bouton_point_unselected
-            }
+            style={[styles.pill, isSelected && styles.pillSelected]}
           >
-            <Text
-              style={
-                isSelected
-                  ? styles.bouton_text_selected
-                  : styles.bouton_text_unselected
-              }
-            >
+            <Text style={[styles.text, isSelected && styles.textSelected]}>
               +{palier}
             </Text>
           </Pressable>
@@ -40,34 +31,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
   },
-
-  bouton_text_selected: {
-    fontSize: 17,
-    color: "white",
-  },
-
-  bouton_text_unselected: {
-    fontSize: 17,
-    color: "black",
-  },
-
-  bouton_point_selected: {
-    backgroundColor: "#7F77DD",
+  pill: {
     width: "18%",
     padding: 7,
     alignItems: "center",
+    backgroundColor: COLORS.white,
     borderWidth: 1,
-    borderColor: "#6e64ce",
-    borderRadius: 8,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
   },
-
-  bouton_point_unselected: {
-    backgroundColor: "white",
-    width: "18%",
-    padding: 7,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#e7e6e5",
-    borderRadius: 8,
+  pillSelected: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  text: {
+    fontSize: 17,
+    color: COLORS.text,
+  },
+  textSelected: {
+    color: COLORS.white,
   },
 });

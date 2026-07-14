@@ -2,8 +2,6 @@ import {
   Pressable,
   StyleSheet,
   View,
-  Text,
-  TextInput,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +11,15 @@ import SelectorButtons from "../../components/SelectorButtons";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
 import { formatTimeInput, isValidTime } from "../../utils/timeHelpers";
+import {
+  COLORS,
+  RADIUS,
+  SPACING,
+  AppText,
+  Button,
+  TextField,
+  ScreenHeader,
+} from "../../components/ui";
 
 const NOMBRE_DE_JOURS_PROPOSES = 30;
 const NOM_TACHE_LONGUEUR_MAX = 20;
@@ -29,9 +36,11 @@ const generateDays = () => {
 };
 
 const formatShortDay = (date) => {
-  const wd = date.toLocaleDateString("fr-FR", { weekday: "short" });
-  const d = date.getDate();
-  return { wd: wd.charAt(0).toUpperCase() + wd.slice(1, 3), d };
+  const jourSemaine = date.toLocaleDateString("fr-FR", { weekday: "short" });
+  return {
+    jourSemaine: jourSemaine.charAt(0).toUpperCase() + jourSemaine.slice(1, 3),
+    jourMois: date.getDate(),
+  };
 };
 
 const formatLongDay = (date) => {
@@ -58,7 +67,7 @@ const validateTaskForm = ({ name, heureDebut, heureFin }) => {
   return null;
 };
 
-export default function AddTask({ navigation }) {
+export default function AddTaskScreen({ navigation }) {
   const days = useMemo(() => generateDays(), []);
 
   const [name, setName] = useState("");
@@ -66,6 +75,8 @@ export default function AddTask({ navigation }) {
   const [selectedDay, setSelectedDay] = useState(days[0]);
   const [heureDebut, setHeureDebut] = useState("");
   const [heureFin, setHeureFin] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
   const { addTask: addTaskToServer, token } = useTasks();
   const { showToast } = useToast();
 
@@ -80,21 +91,23 @@ export default function AddTask({ navigation }) {
       return;
     }
 
-    const [hD, mD] = heureDebut.split(":").map(Number);
-    const [hF, mF] = heureFin.split(":").map(Number);
+    const [heureD, minuteD] = heureDebut.split(":").map(Number);
+    const [heureF, minuteF] = heureFin.split(":").map(Number);
 
     const debutISO = new Date(selectedDay);
-    debutISO.setUTCHours(hD, mD, 0, 0);
+    debutISO.setUTCHours(heureD, minuteD, 0, 0);
 
     const finISO = new Date(selectedDay);
-    finISO.setUTCHours(hF, mF, 0, 0);
+    finISO.setUTCHours(heureF, minuteF, 0, 0);
 
+    setIsLoading(true);
     const res = await addTaskToServer(
       name,
       point,
       debutISO.toISOString(),
       finISO.toISOString(),
     );
+    setIsLoading(false);
 
     if (!res.result) {
       showToast(res.msg);
@@ -114,78 +127,66 @@ export default function AddTask({ navigation }) {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View style={{ flex: 1 }}>
-        <View style={styles.header}>
-          <Pressable
-            onPress={() => navigation.navigate("Tabs")}
-            style={({ pressed }) => [
-              styles.bouton_retour,
-              { backgroundColor: pressed ? "#b0a9f4" : "#9992e5" },
-            ]}
-          >
-            <Text style={{ color: "white", fontSize: 25 }}>{"<"}</Text>
-          </Pressable>
-          <Text style={styles.title}>Nouvelle tâche</Text>
-          <View style={{ height: 40, width: 40 }} />
-        </View>
+        <ScreenHeader
+          title="Nouvelle tâche"
+          onBack={() => navigation.navigate("Tabs")}
+        />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.body}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Nom */}
-          <View>
-            <Text style={styles.subtitle}>Nom de la tâche</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Ex: Faire la lessive..."
-              onChangeText={setName}
-              value={name}
-              maxLength={NOM_TACHE_LONGUEUR_MAX}
-            />
-          </View>
+          <TextField
+            label="Nom de la tâche"
+            placeholder="Ex: Faire la lessive..."
+            onChangeText={setName}
+            value={name}
+            maxLength={NOM_TACHE_LONGUEUR_MAX}
+          />
 
           {/* Sélecteur de jour */}
-          <View>
-            <Text style={styles.subtitle}>Jour</Text>
-            <Text style={styles.selectedDayLabel}>
+          <View style={styles.section}>
+            <AppText variant="label">Jour</AppText>
+            <AppText variant="caption" style={styles.selectedDayLabel}>
               {formatLongDay(selectedDay)}
-            </Text>
+            </AppText>
+
             <ScrollView
               horizontal
-              showsVerticalScrollIndicator={false}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.daysScroll}
             >
-              {days.map((day, i) => {
-                const { wd, d } = formatShortDay(day);
+              {days.map((day) => {
+                const { jourSemaine, jourMois } = formatShortDay(day);
                 const isSelected =
                   day.toDateString() === selectedDay.toDateString();
+
                 return (
                   <Pressable
-                    key={i}
+                    key={day.toISOString()}
                     onPress={() => setSelectedDay(day)}
                     style={[
                       styles.dayPill,
                       isSelected && styles.dayPillSelected,
                     ]}
                   >
-                    <Text
+                    <AppText
                       style={[
-                        styles.dayWd,
+                        styles.dayWeekday,
                         isSelected && styles.dayTextSelected,
                       ]}
                     >
-                      {wd}
-                    </Text>
-                    <Text
+                      {jourSemaine}
+                    </AppText>
+                    <AppText
                       style={[
-                        styles.dayD,
+                        styles.dayNumber,
                         isSelected && styles.dayTextSelected,
                       ]}
                     >
-                      {d}
-                    </Text>
+                      {jourMois}
+                    </AppText>
                   </Pressable>
                 );
               })}
@@ -195,9 +196,8 @@ export default function AddTask({ navigation }) {
           {/* Heures */}
           <View style={styles.hoursRow}>
             <View style={styles.hourBlock}>
-              <Text style={styles.subtitle}>Début</Text>
-              <TextInput
-                style={styles.input}
+              <TextField
+                label="Début"
                 placeholder="08:00"
                 keyboardType="numeric"
                 maxLength={5}
@@ -205,13 +205,12 @@ export default function AddTask({ navigation }) {
                 onChangeText={(v) => setHeureDebut(formatTimeInput(v))}
               />
             </View>
-            <View style={styles.hourSeparator}>
-              <Text style={styles.hourArrow}>→</Text>
-            </View>
+
+            <AppText style={styles.hourArrow}>→</AppText>
+
             <View style={styles.hourBlock}>
-              <Text style={styles.subtitle}>Fin</Text>
-              <TextInput
-                style={styles.input}
+              <TextField
+                label="Fin"
                 placeholder="09:00"
                 keyboardType="numeric"
                 maxLength={5}
@@ -222,21 +221,17 @@ export default function AddTask({ navigation }) {
           </View>
 
           {/* Points */}
-          <View>
-            <Text style={styles.subtitle}>Points attribués</Text>
+          <View style={styles.section}>
+            <AppText variant="label">Points attribués</AppText>
             <SelectorButtons onChange={setPoint} value={point} />
           </View>
 
-          {/* Bouton ajouter */}
-          <Pressable
+          <Button
+            label="Ajouter la tâche"
             onPress={addTask}
-            style={({ pressed }) => [
-              styles.bouton_add_task,
-              { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },
-            ]}
-          >
-            <Text style={styles.bouton_text}>Ajouter la tâche</Text>
-          </Pressable>
+            variant="primary"
+            loading={isLoading}
+          />
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
@@ -244,106 +239,57 @@ export default function AddTask({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    height: 150,
-    backgroundColor: "#7F77DD",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-evenly",
-  },
-  title: {
-    paddingTop: 30,
-    fontSize: 30,
-    fontWeight: "500",
-    color: "white",
-  },
-  bouton_retour: {
-    borderRadius: 50,
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 25,
-    height: 40,
-    width: 40,
-  },
   body: {
-    padding: 30,
+    padding: SPACING.xl,
     gap: 24,
     paddingBottom: 50,
   },
-  subtitle: {
-    fontSize: 18,
-    fontWeight: "500",
-    marginBottom: 8,
-    color: "#2d2a4a",
+  section: {
+    gap: SPACING.sm,
   },
   selectedDayLabel: {
-    fontSize: 13,
-    color: "#7F77DD",
+    color: COLORS.primary,
     fontWeight: "600",
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: "white",
-    borderColor: "#e7e6e5",
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingLeft: 10,
-    paddingVertical: 10,
-    fontSize: 17,
   },
   daysScroll: {
-    gap: 8,
-    paddingVertical: 4,
+    gap: SPACING.sm,
+    paddingVertical: SPACING.xs,
   },
   dayPill: {
     width: 46,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
     alignItems: "center",
-    backgroundColor: "#eeedfe",
+    backgroundColor: COLORS.primaryLight,
   },
   dayPillSelected: {
-    backgroundColor: "#7F77DD",
+    backgroundColor: COLORS.primary,
   },
-  dayWd: {
+  dayWeekday: {
     fontSize: 11,
-    color: "#7F77DD",
+    color: COLORS.primary,
     fontWeight: "500",
     marginBottom: 2,
   },
-  dayD: {
+  dayNumber: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#7F77DD",
+    color: COLORS.primary,
   },
   dayTextSelected: {
-    color: "white",
+    color: COLORS.white,
   },
   hoursRow: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 8,
+    gap: SPACING.sm,
   },
   hourBlock: {
     flex: 1,
   },
-  hourSeparator: {
-    paddingBottom: 12,
-  },
   hourArrow: {
     fontSize: 20,
-    color: "#9e99b5",
-  },
-  bouton_text: {
-    fontSize: 17,
-    fontWeight: "500",
-  },
-  bouton_add_task: {
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: "#e7e6e5",
-    borderRadius: 8,
-    padding: 12,
-    backgroundColor: "white",
+    color: COLORS.textMuted,
+    paddingBottom: SPACING.md,
   },
 });
