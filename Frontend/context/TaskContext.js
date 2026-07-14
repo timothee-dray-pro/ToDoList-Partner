@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiRequest, ENDPOINTS } from "../services/taskApi";
 
 const TaskContext = createContext();
@@ -24,9 +25,26 @@ export function TaskProvider({ children }) {
     const loadData = async () => {
       isLoadingRef.current = true;
 
+      // On vérifie le token en premier : s'il est invalide/expiré, inutile
+      // d'enchaîner les 4 autres appels qui échoueraient de toute façon.
+      const userRes = await apiRequest("GET", ENDPOINTS.getUser, token);
+
+      if (!userRes.result) {
+        // Le token stocké ne correspond plus à une session valide côté serveur
+        // (expiré, révoqué...) : on déconnecte comme si l'utilisateur avait
+        // appuyé sur "Se déconnecter", pour renvoyer proprement vers le login.
+        setToken("");
+        await AsyncStorage.removeItem("token");
+        isLoadingRef.current = false;
+        return;
+      }
+
+      setPrenom(userRes.data.user.name);
+      setMail(userRes.data.user.mail);
+      setPoints(userRes.data.user.points);
+
       // Appels séquentiels : évite les "Network request failed" aléatoires
       // causés par plusieurs requêtes HTTPS concurrentes sur React Native.
-      const userRes = await apiRequest("GET", ENDPOINTS.getUser, token);
       const tasksRes = await apiRequest("GET", ENDPOINTS.getTasks, token);
       const rewardsRes = await apiRequest("GET", ENDPOINTS.getRewards, token);
       const partnerRewardsRes = await apiRequest(
@@ -40,11 +58,6 @@ export function TaskProvider({ children }) {
         token,
       );
 
-      if (userRes.result) {
-        setPrenom(userRes.data.user.name);
-        setMail(userRes.data.user.mail);
-        setPoints(userRes.data.user.points);
-      }
       if (tasksRes.result) setTaches(tasksRes.data.tasks);
       if (rewardsRes.result) setReward(rewardsRes.data.rewards);
       if (partnerRewardsRes.result)

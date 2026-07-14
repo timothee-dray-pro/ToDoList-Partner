@@ -17,11 +17,6 @@ export default function Authentification({ navigation }) {
       if (token) {
         const res = await updateToken(token);
 
-        if (res && res.result === false) {
-          showToast("Votre session a expiré, veuillez vous reconnecter.");
-          return;
-        }
-
         navigation.replace("Tabs");
       }
     };
