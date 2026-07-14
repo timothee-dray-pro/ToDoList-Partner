@@ -3,56 +3,50 @@ import { Pressable, StyleSheet, View, Text, TextInput } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
+import { postJSON } from "../../services/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const url = process.env.EXPO_PUBLIC_URL_BACKEND;
+// Traduction des codes d'erreur renvoyés par l'API en messages lisibles
+const MESSAGES_ERREUR_API = {
+  "Missing fields": "Tous les champs sont obligatoires.",
+  "User not found": "Aucun compte trouvé avec cet email.",
+  "Wrong password": "Mot de passe incorrect.",
+};
 
 export default function Signin({ navigation }) {
-  const { UpdateToken } = useTasks();
+  const { updateToken } = useTasks();
   const { showToast } = useToast();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const SigninRequest = async () => {
-    // Vérification champs vides
+  const signinRequest = async () => {
     if (!email.trim() || !password.trim()) {
       showToast("Tous les champs sont obligatoires.");
       return;
     }
 
-    try {
-      const res = await fetch(`${url}/user/signin`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          mail: email,
-          password,
-        }),
-      });
+    const { networkError, data } = await postJSON("/user/signin", {
+      mail: email,
+      password,
+    });
 
-      const data = await res.json();
-
-      if (data.result) {
-        await UpdateToken(data.token);
-        await AsyncStorage.setItem("token", data.token);
-        navigation.replace("Tabs");
-      } else {
-        if (data.error === "Missing fields") {
-          showToast("Tous les champs sont obligatoires.");
-        } else if (data.error === "User not found") {
-          showToast("Aucun compte trouvé avec cet email.");
-        } else if (data.error === "Wrong password") {
-          showToast("Mot de passe incorrect.");
-        } else {
-          showToast("Une erreur est survenue, réessaie plus tard.");
-        }
-      }
-    } catch (err) {
+    if (networkError) {
       showToast("Impossible de contacter le serveur, vérifie ta connexion.");
+      return;
     }
+
+    if (!data.result) {
+      showToast(
+        MESSAGES_ERREUR_API[data.error] ??
+          "Une erreur est survenue, réessaie plus tard.",
+      );
+      return;
+    }
+
+    await updateToken(data.token);
+    await AsyncStorage.setItem("token", data.token);
+    navigation.replace("Tabs");
   };
 
   return (
@@ -109,7 +103,7 @@ export default function Signin({ navigation }) {
         </View>
 
         <Pressable
-          onPress={SigninRequest}
+          onPress={signinRequest}
           style={({ pressed }) => [
             styles.bouton,
             { backgroundColor: pressed ? "#bbb8b8" : "#ffffff" },

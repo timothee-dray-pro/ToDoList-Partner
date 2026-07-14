@@ -1,17 +1,26 @@
-import { Pressable, StyleSheet, View, Text, ScrollView } from "react-native";
+import { Pressable, StyleSheet, View, Text } from "react-native";
 import TitleBar from "../../components/TitleBar";
 import { useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTasks } from "../../context/TaskContext";
+import { useToast } from "../../context/ToastContext";
 
 export default function Authentification({ navigation }) {
-  const { UpdateToken } = useTasks();
+  const { updateToken } = useTasks();
+  const { showToast } = useToast();
+
   useEffect(() => {
     const checkToken = async () => {
       const token = await AsyncStorage.getItem("token");
 
       if (token) {
-        await UpdateToken(token);
+        const res = await updateToken(token);
+
+        if (res && res.result === false) {
+          showToast("Votre session a expiré, veuillez vous reconnecter.");
+          return;
+        }
+
         navigation.replace("Tabs");
       }
     };

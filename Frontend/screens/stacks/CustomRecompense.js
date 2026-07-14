@@ -12,20 +12,25 @@ import Recompense from "../../components/Recompense";
 import { useTasks } from "../../context/TaskContext";
 import { useToast } from "../../context/ToastContext";
 
-export default function ({ navigation }) {
-  const { token, prenomPartenaire, reward, AddReward, EditReward } = useTasks();
+const RECOMPENSE_NOM_LONGUEUR_MAX = 30;
+const POINT_RECOMPENSE_PAR_DEFAUT = 50;
+
+export default function CustomRecompensesScreen({ navigation }) {
+  const { token, prenomPartenaire, reward, addReward, editReward } = useTasks();
   const { showToast } = useToast();
 
   const [edit, setEdit] = useState(false);
   const [idToUpdate, setIdToUpdate] = useState("");
   const [newName, setNewName] = useState("");
   const [emoji, setEmoji] = useState("🎬");
-  const [pointRecompense, setPointRecompense] = useState(50);
+  const [pointRecompense, setPointRecompense] = useState(
+    POINT_RECOMPENSE_PAR_DEFAUT,
+  );
 
   const resetForm = () => {
     setNewName("");
     setEmoji("🎬");
-    setPointRecompense(50);
+    setPointRecompense(POINT_RECOMPENSE_PAR_DEFAUT);
   };
 
   const validateForm = () => {
@@ -33,8 +38,10 @@ export default function ({ navigation }) {
       showToast("Le nom de la récompense est obligatoire.");
       return false;
     }
-    if (newName.length > 30) {
-      showToast("Le nom de la récompense ne peut pas dépasser 30 caractères.");
+    if (newName.length > RECOMPENSE_NOM_LONGUEUR_MAX) {
+      showToast(
+        `Le nom de la récompense ne peut pas dépasser ${RECOMPENSE_NOM_LONGUEUR_MAX} caractères.`,
+      );
       return false;
     }
     if (!emoji) {
@@ -48,10 +55,10 @@ export default function ({ navigation }) {
     return true;
   };
 
-  const Ajouter = async () => {
+  const ajouterRecompense = async () => {
     if (!validateForm()) return;
 
-    const res = await AddReward(newName, emoji, pointRecompense);
+    const res = await addReward(newName, emoji, pointRecompense);
 
     if (res && res.result === false) {
       showToast(res.msg ?? "Impossible d'ajouter la récompense.");
@@ -62,10 +69,10 @@ export default function ({ navigation }) {
     resetForm();
   };
 
-  const Modifier = async () => {
+  const modifierRecompense = async () => {
     if (!validateForm()) return;
 
-    const res = await EditReward(idToUpdate, newName, emoji, pointRecompense);
+    const res = await editReward(idToUpdate, newName, emoji, pointRecompense);
 
     if (res && res.result === false) {
       showToast(res.msg ?? "Impossible de modifier la récompense.");
@@ -95,6 +102,7 @@ export default function ({ navigation }) {
       </View>
 
       <ScrollView
+        showsVerticalScrollIndicator={false}
         style={styles.body}
         contentContainerStyle={{ paddingBottom: 50 }}
       >
@@ -107,10 +115,10 @@ export default function ({ navigation }) {
               <Text style={styles.subtitle}>NOM</Text>
               <TextInput
                 value={newName}
-                onChangeText={(e) => setNewName(e)}
+                onChangeText={setNewName}
                 style={styles.input}
                 placeholder="Entrez le nom de la récompense"
-                maxLength={30}
+                maxLength={RECOMPENSE_NOM_LONGUEUR_MAX}
               />
             </View>
 
@@ -134,7 +142,7 @@ export default function ({ navigation }) {
               />
             </View>
             <Pressable
-              onPress={edit ? Modifier : Ajouter}
+              onPress={edit ? modifierRecompense : ajouterRecompense}
               style={({ pressed }) => [
                 styles.bouton,
                 {
@@ -154,9 +162,9 @@ export default function ({ navigation }) {
             <Text style={styles.subtitle}>LISTE ACTUELLE </Text>
             <Text style={styles.numberSubtitle}>{reward.length}</Text>
           </View>
-          {reward.map((r, index) => (
+          {reward.map((r) => (
             <Recompense
-              key={index}
+              key={r.id}
               emoji={r.emoji}
               id={r.id}
               title={r.name}
