@@ -1,6 +1,7 @@
 import { StyleSheet, View, ScrollView } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import Recompense from "../../components/Recompense";
+import RecompenseSkeletonRow from "../../components/RecompenseSkeletonRow";
 import { useApp } from "../../context/AppContext";
 import { useEffect } from "react";
 import {
@@ -9,7 +10,15 @@ import {
   SPACING,
   AppText,
   ScreenHeader,
+  Skeleton,
 } from "../../components/ui";
+
+// Le bandeau de points est sur primaryDark (plus foncé que le header violet) :
+// on éclaircit légèrement pour que le skeleton reste visible sans jurer.
+const SKELETON_ON_BANNER = {
+  colors: [COLORS.primary, COLORS.primaryLight, COLORS.primary],
+  backgroundColor: COLORS.primary,
+};
 
 // Rajoute des espaces dans mes nombres, 2000000 -> "2 000 000"
 function formatNumber(n) {
@@ -17,7 +26,7 @@ function formatNumber(n) {
 }
 
 export default function RecompenseScreen({ navigation }) {
-  const { points, token, rewardPartenaire, havePartenaire } = useApp();
+  const { points, token, rewardPartenaire, havePartenaire, isReady } = useApp();
 
   useEffect(() => {
     if (!token) navigation.replace("Authentification");
@@ -34,9 +43,16 @@ export default function RecompenseScreen({ navigation }) {
         </View>
 
         <View>
-          <AppText variant="title" onDark style={styles.pointsValue}>
-            {points ? formatNumber(points) : 0}
-          </AppText>
+          <Skeleton
+            show={!isReady}
+            width={160}
+            height={40}
+            {...SKELETON_ON_BANNER}
+          >
+            <AppText variant="title" onDark style={styles.pointsValue}>
+              {points ? formatNumber(points) : 0}
+            </AppText>
+          </Skeleton>
           <AppText variant="body" style={styles.pointsLabel}>
             points gagnés
           </AppText>
@@ -47,7 +63,9 @@ export default function RecompenseScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
       >
-        {havePartenaire ? (
+        {!isReady ? (
+          [0, 1, 2].map((i) => <RecompenseSkeletonRow key={i} />)
+        ) : havePartenaire ? (
           rewardPartenaire.map((r) => (
             <Recompense
               key={r.id}

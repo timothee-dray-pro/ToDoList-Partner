@@ -1,15 +1,19 @@
-import { View, ScrollView, StyleSheet, Pressable } from "react-native";
+import { View, ScrollView, StyleSheet } from "react-native";
 import Task from "./Task";
 import useCalendarDay from "../hooks/useCalendarDay";
 import { formatDayHeader } from "../utils/dateHelpers";
-import { COLORS, RADIUS, SPACING, AppText } from "./ui";
+import { COLORS, RADIUS, SPACING, AppText, IconButton, Skeleton } from "./ui";
 
 // Composant vide par défaut pour éviter un crash si personne ne passe onError
 const NOOP = () => {};
 
 const LARGEUR_COLONNE_HEURES = 46;
 
-export default function DayCalendar({ taches = [], onError = NOOP }) {
+export default function DayCalendar({
+  taches = [],
+  onError = NOOP,
+  loading = false,
+}) {
   const {
     selectedDate,
     isToday,
@@ -28,21 +32,27 @@ export default function DayCalendar({ taches = [], onError = NOOP }) {
     <View style={{ flex: 1 }}>
       {/* Navigation entre les jours */}
       <View style={styles.navHeader}>
-        <Pressable onPress={goToPreviousDay} style={styles.navButton}>
+        <IconButton
+          onPress={goToPreviousDay}
+          size={36}
+          color={COLORS.primaryLight}
+        >
           <AppText style={styles.navArrow}>‹</AppText>
-        </Pressable>
+        </IconButton>
 
         <View style={styles.navCenter}>
-          <AppText variant="body" style={styles.navDate}>
-            {formatDayHeader(selectedDate)}
-          </AppText>
+          <Skeleton show={loading} width={140} height={20}>
+            <AppText variant="body" style={styles.navDate}>
+              {formatDayHeader(selectedDate)}
+            </AppText>
+          </Skeleton>
           {isToday && <AppText style={styles.navToday}>Aujourd'hui</AppText>}
           {isFuture && <AppText style={styles.navFuture}>À venir</AppText>}
         </View>
 
-        <Pressable onPress={goToNextDay} style={styles.navButton}>
+        <IconButton onPress={goToNextDay} size={36} color={COLORS.primaryLight}>
           <AppText style={styles.navArrow}>›</AppText>
-        </Pressable>
+        </IconButton>
       </View>
 
       {/* Bandeau "en attente" pour les jours futurs */}
@@ -59,7 +69,16 @@ export default function DayCalendar({ taches = [], onError = NOOP }) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       >
-        {tachesDuJour.length === 0 ? (
+        {loading ? (
+          <View style={{ gap: SPACING.md }}>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={styles.fakeTaskRow}>
+                <Skeleton show width={40} height={12} />
+                <Skeleton show width="70%" height={54} radius={RADIUS.lg} />
+              </View>
+            ))}
+          </View>
+        ) : tachesDuJour.length === 0 ? (
           <View style={styles.emptyContainer}>
             <AppText variant="body" style={styles.emptyText}>
               {isFuture
@@ -132,14 +151,6 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
     backgroundColor: COLORS.white,
   },
-  navButton: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.round,
-    backgroundColor: COLORS.primaryLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   navArrow: {
     fontSize: 22,
     color: COLORS.primary,
@@ -178,6 +189,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingBottom: 40,
     paddingTop: SPACING.md,
+  },
+  fakeTaskRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
   },
   emptyContainer: {
     alignItems: "center",

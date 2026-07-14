@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View, ScrollView } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
@@ -19,12 +19,15 @@ import {
   Card,
   FormModal,
   TextField,
+  ScreenBody,
+  Skeleton,
+  SKELETON_ON_PRIMARY,
 } from "../../components/ui";
 
 const PRENOM_LONGUEUR_MAX = 30;
 
 // Une ligne d'information du bloc "Mes informations" (prénom, email, mot de passe)
-function ChampProfil({ emoji, label, value, onEdit, style }) {
+function ChampProfil({ emoji, label, value, onEdit, loading = false, style }) {
   return (
     <View style={[styles.champ, style]}>
       <View style={styles.champLeft}>
@@ -35,7 +38,9 @@ function ChampProfil({ emoji, label, value, onEdit, style }) {
           <AppText variant="body" style={styles.champLabel}>
             {label}
           </AppText>
-          <AppText variant="caption">{value}</AppText>
+          <Skeleton show={loading} width={150} height={17}>
+            <AppText variant="caption">{value}</AppText>
+          </Skeleton>
         </View>
       </View>
 
@@ -74,6 +79,7 @@ export default function ProfilScreen({ navigation }) {
     updateName,
     updateMail,
     updatePassword,
+    isReady,
   } = useApp();
   const { showToast } = useToast();
 
@@ -197,27 +203,45 @@ export default function ProfilScreen({ navigation }) {
     <View style={{ flex: 1 }}>
       <View style={styles.header}>
         <View style={styles.headerRow}>
-          <View style={styles.avatar}>
-            <AppText variant="title" onDark style={styles.avatarChar}>
-              {prenom?.[0]?.toUpperCase() ?? ""}
-            </AppText>
-          </View>
-          <View>
-            <AppText variant="heading" onDark>
-              {prenomCapitalise}
-            </AppText>
-            <AppText variant="body" onDark>
-              {mail}
-            </AppText>
+          <Skeleton
+            show={!isReady}
+            width={70}
+            height={70}
+            radius="round"
+            {...SKELETON_ON_PRIMARY}
+          >
+            <View style={styles.avatar}>
+              <AppText variant="title" onDark style={styles.avatarChar}>
+                {prenom?.[0]?.toUpperCase() ?? ""}
+              </AppText>
+            </View>
+          </Skeleton>
+          <View style={styles.headerTexts}>
+            <Skeleton
+              show={!isReady}
+              width={140}
+              height={20}
+              {...SKELETON_ON_PRIMARY}
+            >
+              <AppText variant="heading" onDark>
+                {prenomCapitalise}
+              </AppText>
+            </Skeleton>
+            <Skeleton
+              show={!isReady}
+              width={200}
+              height={20}
+              {...SKELETON_ON_PRIMARY}
+            >
+              <AppText variant="body" onDark>
+                {mail}
+              </AppText>
+            </Skeleton>
           </View>
         </View>
       </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        style={styles.body}
-        contentContainerStyle={styles.bodyContent}
-      >
+      <ScreenBody>
         {/* Mes informations */}
         <View style={styles.section}>
           <AppText variant="label">MES INFORMATIONS</AppText>
@@ -227,6 +251,7 @@ export default function ProfilScreen({ navigation }) {
               emoji="✒️"
               label="Prénom"
               value={prenom}
+              loading={!isReady}
               style={styles.champBordered}
               onEdit={() => {
                 setNewPrenom(prenom);
@@ -237,6 +262,7 @@ export default function ProfilScreen({ navigation }) {
               emoji="＠"
               label="Email"
               value={mail}
+              loading={!isReady}
               style={styles.champBordered}
               onEdit={() => {
                 setNewMail(mail);
@@ -258,7 +284,15 @@ export default function ProfilScreen({ navigation }) {
 
           <Card>
             <View style={styles.partenaireRow}>
-              {havePartenaire ? (
+              {!isReady ? (
+                <View style={styles.partenaireInfo}>
+                  <Skeleton show width={40} height={40} radius="round" />
+                  <View style={styles.partenaireTexts}>
+                    <Skeleton show width={100} height={16} />
+                    <Skeleton show width={140} height={12} />
+                  </View>
+                </View>
+              ) : havePartenaire ? (
                 <View style={styles.partenaireInfo}>
                   <View style={styles.partenaireAvatar}>
                     <AppText style={styles.partenaireAvatarChar}>
@@ -276,9 +310,11 @@ export default function ProfilScreen({ navigation }) {
                 <AppText variant="heading">Pas de partenaire</AppText>
               )}
 
-              <Badge tone={havePartenaire ? "success" : "danger"}>
-                {havePartenaire ? "Lié ✔" : "Lié ✘"}
-              </Badge>
+              <Skeleton show={!isReady} width={55} height={24} radius="round">
+                <Badge tone={havePartenaire ? "success" : "danger"}>
+                  {havePartenaire ? "Lié ✔" : "Lié ✘"}
+                </Badge>
+              </Skeleton>
             </View>
 
             <Button
@@ -306,7 +342,7 @@ export default function ProfilScreen({ navigation }) {
           <AppText variant="label">COMPTE</AppText>
           <Button label="Se déconnecter" onPress={logout} variant="secondary" />
         </View>
-      </ScrollView>
+      </ScreenBody>
 
       {/* Modales */}
       <FormModal
@@ -401,13 +437,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     justifyContent: "flex-end",
     padding: SPACING.xl,
-    minHeight: 180,
-    maxHeight: 180,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.lg,
+  },
+  headerTexts: {
+    gap: SPACING.xs,
+    alignItems: "flex-start",
   },
   avatar: {
     backgroundColor: COLORS.primaryDark,
@@ -419,17 +457,6 @@ const styles = StyleSheet.create({
   },
   avatarChar: {
     fontSize: 26,
-  },
-  body: {
-    backgroundColor: COLORS.background,
-    borderTopLeftRadius: SPACING.lg,
-    borderTopRightRadius: SPACING.lg,
-    marginTop: -SPACING.lg,
-    flex: 1,
-  },
-  bodyContent: {
-    padding: SPACING.xl,
-    paddingBottom: 50,
   },
   section: {
     gap: SPACING.md,
@@ -476,6 +503,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.md,
+  },
+  partenaireTexts: {
+    gap: SPACING.xs,
+    alignItems: "flex-start",
   },
   partenaireAvatar: {
     backgroundColor: COLORS.primaryLight,

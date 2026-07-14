@@ -22,6 +22,9 @@ export function AppProvider({ children }) {
   const [prenomPartenaire, setPrenomPartenaire] = useState("");
   const [mailPartenaire, setMailPartenaire] = useState("");
   const [rewardPartenaire, setRewardPartenaire] = useState([]);
+  // Passe à true une fois que les vraies données sont arrivées. Les écrans
+  // s'en servent pour savoir quand arrêter d'afficher du faux contenu flouté.
+  const [isReady, setIsReady] = useState(false);
 
   const isLoadingRef = useRef(false);
 
@@ -31,6 +34,7 @@ export function AppProvider({ children }) {
 
     const loadData = async () => {
       isLoadingRef.current = true;
+      setIsReady(false);
 
       // On vérifie le token en premier : s'il est invalide/expiré, inutile
       // d'enchaîner les 4 autres appels qui échoueraient de toute façon.
@@ -80,6 +84,8 @@ export function AppProvider({ children }) {
         setMailPartenaire("");
       }
 
+      // Toutes les données sont arrivées : les écrans peuvent enlever leurs skeletons.
+      setIsReady(true);
       isLoadingRef.current = false;
     };
 
@@ -288,6 +294,7 @@ export function AppProvider({ children }) {
         mailPartenaire,
         rewardPartenaire,
         havePartenaire,
+        isReady,
         updateToken,
         addTask,
         updateTask,

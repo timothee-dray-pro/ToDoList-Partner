@@ -12,7 +12,7 @@ import {
 } from "../../components/ui";
 
 export default function HomeScreen({ navigation }) {
-  const { taches, token, prenom } = useApp();
+  const { taches, token, prenom, isReady } = useApp();
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -25,7 +25,10 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScreenHeader title={`Bonjour ${prenomCapitalise} 👋`} />
+      <ScreenHeader
+        title={`Bonjour ${prenomCapitalise} 👋`}
+        loading={!isReady}
+      />
 
       {/* Raccourci vers la création d'une tâche */}
       <Pressable
@@ -59,7 +62,7 @@ export default function HomeScreen({ navigation }) {
 
       {/* Calendrier : place les tâches du contexte par heure */}
       <View style={{ flex: 1 }}>
-        <DayCalendar taches={taches} onError={showToast} />
+        <DayCalendar taches={taches} onError={showToast} loading={!isReady} />
       </View>
     </View>
   );
