@@ -129,6 +129,7 @@ export default function AddTask({ navigation }) {
         </View>
 
         <ScrollView
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.body}
           keyboardShouldPersistTaps="handled"
         >
@@ -152,6 +153,7 @@ export default function AddTask({ navigation }) {
             </Text>
             <ScrollView
               horizontal
+              showsVerticalScrollIndicator={false}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.daysScroll}
             >

@@ -102,6 +102,7 @@ export default function CustomRecompensesScreen({ navigation }) {
       </View>
 
       <ScrollView
+        showsVerticalScrollIndicator={false}
         style={styles.body}
         contentContainerStyle={{ paddingBottom: 50 }}
       >

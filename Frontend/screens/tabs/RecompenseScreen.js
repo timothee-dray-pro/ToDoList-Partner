@@ -37,7 +37,10 @@ export default function RecompenseScreen({ navigation }) {
         </View>
       </View>
 
-      <ScrollView style={{ marginTop: 30, marginHorizontal: 25 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={{ marginTop: 30, marginHorizontal: 25 }}
+      >
         {havePartenaire ? (
           rewardPartenaire.map((r) => (
             <Recompense
