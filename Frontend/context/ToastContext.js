@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState } from "react";
-import { Animated, StyleSheet } from "react-native";
+import { Animated, Modal, StyleSheet } from "react-native";
 import { COLORS, RADIUS, SPACING, AppText } from "../components/ui";
 
 const ToastContext = createContext(null);
@@ -81,21 +81,30 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       {toast ? (
-        <Animated.View
-          style={[
-            styles.toast,
-            {
-              opacity: fadeAnim,
-              backgroundColor: currentStyle.background,
-              borderColor: currentStyle.border,
-            },
-          ]}
-          pointerEvents="none"
-        >
-          <AppText style={[styles.toastText, { color: currentStyle.text }]}>
-            {currentStyle.icon} {toast.message}
-          </AppText>
-        </Animated.View>
+        // Le <Modal> de React Native se rend dans son propre calque natif,
+        // au-dessus de tout le reste de l'app — y compris une éventuelle
+        // <Modal> déjà ouverte (FormModal) et son overlay sombre. Sans ce
+        // wrapper, le toast vivrait dans l'arbre React normal et se
+        // retrouverait visuellement assombri sous l'overlay d'une popup.
+        // transparent + pas d'overlay ici : on ne veut aucun assombrissement
+        // propre au toast, juste le récupérer dans un calque au-dessus.
+        <Modal transparent visible animationType="none" statusBarTranslucent>
+          <Animated.View
+            style={[
+              styles.toast,
+              {
+                opacity: fadeAnim,
+                backgroundColor: currentStyle.background,
+                borderColor: currentStyle.border,
+              },
+            ]}
+            pointerEvents="none"
+          >
+            <AppText style={[styles.toastText, { color: currentStyle.text }]}>
+              {currentStyle.icon} {toast.message}
+            </AppText>
+          </Animated.View>
+        </Modal>
       ) : null}
     </ToastContext.Provider>
   );
@@ -115,13 +124,12 @@ export function useToast() {
 const styles = StyleSheet.create({
   toast: {
     position: "absolute",
-    bottom: SPACING.xl + 67,
+    bottom: SPACING.xl + 19,
     left: SPACING.lg,
     right: SPACING.lg,
     borderWidth: 1,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
-    zIndex: 99,
     alignItems: "center",
   },
   toastText: {

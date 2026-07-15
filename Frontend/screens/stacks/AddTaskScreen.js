@@ -22,7 +22,7 @@ import {
 } from "../../components/ui";
 
 const NOMBRE_DE_JOURS_PROPOSES = 30;
-const NOM_TACHE_LONGUEUR_MAX = 20;
+const NOM_TACHE_LONGUEUR_MAX = 30;
 
 const generateDays = () => {
   const days = [];
