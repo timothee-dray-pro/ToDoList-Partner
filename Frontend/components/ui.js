@@ -10,13 +10,7 @@ import {
 } from "react-native";
 import { Skeleton as MotiSkeleton } from "moti/skeleton";
 
-// ============================================================
-// THEME
-// Palette volontairement réduite : l'app avait 3 gris de bordure
-// quasi identiques (#e7e6e5, #cfcfcd, #d2d2d2) et 2 styles d'input
-// différents selon l'écran. On tranche pour une seule valeur de
-// chaque, quitte à faire bouger très légèrement le rendu.
-// ============================================================
+// Couleur de l'app
 
 export const COLORS = {
   // Violet de l'app
@@ -72,20 +66,7 @@ export const SPACING = {
   xl: 30,
 };
 
-// ============================================================
-// AppText
-// 5 variantes au lieu de 7 : "caption" et "muted" faisaient doublon,
-// "label" ne servait qu'à un écran.
-//
-// - title    : grand titre (blanc dans un header violet, sombre ailleurs)
-// - heading  : titre de section / de modale
-// - body     : texte courant
-// - label    : label de champ ou de section ("NOM", "Jour")
-// - caption  : texte discret (heures, hints, "Annuler")
-//
-// Le "onDark" bascule la couleur pour les headers violets, au lieu de
-// forcer un color: white en inline à chaque fois.
-// ============================================================
+// Liste de nos diferents texte
 
 const TEXT_VARIANTS = {
   title: { fontSize: 30, fontWeight: "600", color: COLORS.text },
@@ -125,17 +106,12 @@ export function AppText({
   );
 }
 
-// ============================================================
 // Button
 // primary = violet plein → action principale de l'écran
 //   ("Se connecter", "Ajouter la tâche", "Créer mon compte")
 // secondary = blanc à bordure → action secondaire
 //   ("Personnaliser mes récompenses", "Se déconnecter", "Obtenir")
 // danger = rouge → action destructive
-//
-// Avant, TOUT était en blanc à bordure : rien ne distinguait
-// visuellement l'action principale du reste.
-// ============================================================
 
 const BUTTON_VARIANTS = {
   primary: {
@@ -196,11 +172,9 @@ export function Button({
   );
 }
 
-// ============================================================
 // IconButton
 // Le rond avec une icône dedans : bouton "<" du header, avatar,
 // boutons éditer/supprimer d'une récompense.
-// ============================================================
 
 export function IconButton({
   children,
@@ -229,12 +203,10 @@ export function IconButton({
   );
 }
 
-// ============================================================
 // Card
 // Le conteneur blanc à bordure ("contenair") de Recompenses/Profil.
 // padded={false} pour les cartes dont les enfants gèrent leur padding
 // (ex: la liste de champs de Profil, séparés par des bordures).
-// ============================================================
 
 export function Card({ children, style, padded = true }) {
   return (
@@ -244,12 +216,8 @@ export function Card({ children, style, padded = true }) {
   );
 }
 
-// ============================================================
 // TextField
-// Un seul style d'input pour toute l'app (avant : bordure #e7e6e5 +
-// fond blanc sur AddTask, bordure #cfcfcd + fond gris sur Signin
-// et Recompenses).
-// ============================================================
+// Un seul style d'input pour toute l'app
 
 export function TextField({ label, style, ...inputProps }) {
   return (
@@ -264,12 +232,10 @@ export function TextField({ label, style, ...inputProps }) {
   );
 }
 
-// ============================================================
 // Badge
 // Pastille de statut / compteur.
 // Pas d'alignSelf en dur : c'est au parent de décider, sinon le badge
 // casse dès qu'on le met dans une ligne flex (cas de Profil).
-// ============================================================
 
 const BADGE_TONES = {
   neutral: { backgroundColor: COLORS.primaryLight, color: COLORS.primaryDark },
@@ -300,18 +266,12 @@ export function Badge({ children, tone = "neutral", style }) {
     </View>
   );
 }
-
-// ============================================================
 // ============================================================
 // Skeleton
 // Placeholder animé (effet de pulsation) affiché à la place d'un contenu
 // pas encore chargé, façon Netflix. Volontairement générique : ce composant
 // ne sait rien du contexte de l'app — c'est à l'écran appelant de lui dire
 // quand afficher le faux contenu via le prop "show" (ex: show={!isReady}).
-//
-// - show={true}  : affiche un bloc gris qui pulse, à la taille donnée
-// - show={false} : affiche directement les children (le vrai contenu)
-// ============================================================
 
 export function Skeleton({
   show,
@@ -347,13 +307,11 @@ export const SKELETON_ON_PRIMARY = {
   backgroundColor: COLORS.primaryDark,
 };
 
-// ============================================================
 // ScreenHeader
 // Le bandeau violet de haut d'écran, présent sur TOUS les écrans
 // (avec ou sans bouton retour, avec ou sans sous-titre). C'était
 // recopié à chaque fois avec une hauteur/alignement légèrement
 // différent selon l'écran.
-// ============================================================
 
 export function ScreenHeader({
   title,
@@ -410,13 +368,7 @@ export function ScreenHeader({
   );
 }
 
-// ============================================================
 // ScreenBody
-// Le fond d'écran qui remonte légèrement sur le header, avec les coins
-// arrondis (CustomRecompense, Profil avaient chacun leur copie identique
-// de ce style). Enveloppe directement un ScrollView pour éviter d'avoir
-// à ré-empiler View + ScrollView + style à chaque écran.
-// ============================================================
 
 export function ScreenBody({
   children,
@@ -436,15 +388,13 @@ export function ScreenBody({
   );
 }
 
-// ============================================================
 // FormModal
 // Consolide le pattern overlay/popup/annuler copié 5 fois
 // (Profil x3, Selector, Task).
-//
+
 // Le bouton de validation n'est plus imposé : on passe des "actions"
 // pour pouvoir en mettre plusieurs (ex: Supprimer + Enregistrer).
 // Par défaut, un seul bouton primary + un lien "Annuler".
-// ============================================================
 
 export function FormModal({
   visible,

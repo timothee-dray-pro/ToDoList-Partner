@@ -115,7 +115,7 @@ export function useToast() {
 const styles = StyleSheet.create({
   toast: {
     position: "absolute",
-    bottom: SPACING.xl,
+    bottom: SPACING.xl + 67,
     left: SPACING.lg,
     right: SPACING.lg,
     borderWidth: 1,

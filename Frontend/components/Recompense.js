@@ -43,7 +43,7 @@ export default function Recompense({
   id = "",
   edit = {},
 }) {
-  const { addPoints, deleteReward } = useApp();
+  const { addPoints, deleteReward, points } = useApp();
   const { showToast } = useToast();
   // On tire une couleur au hasard une seule fois, pas à chaque re-render
   const [couleur] = useState(
@@ -52,6 +52,10 @@ export default function Recompense({
 
   const obtenirRecompense = async () => {
     const supported = await Linking.canOpenURL("sms:");
+    if (point > points) {
+      showToast("Vous n'avez pas assez de points pour acheter la récompense");
+      return;
+    }
 
     if (!supported) {
       showToast("Impossible d'ouvrir l'application SMS sur cet appareil.");

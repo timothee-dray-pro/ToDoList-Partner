@@ -13,6 +13,7 @@ export default function DayCalendar({
   taches = [],
   onError = NOOP,
   loading = false,
+  refreshControl,
 }) {
   const {
     selectedDate,
@@ -41,7 +42,7 @@ export default function DayCalendar({
         </IconButton>
 
         <View style={styles.navCenter}>
-          <Skeleton show={loading} width={140} height={20}>
+          <Skeleton show={loading} width={120} height={21}>
             <AppText variant="body" style={styles.navDate}>
               {formatDayHeader(selectedDate)}
             </AppText>
@@ -68,6 +69,7 @@ export default function DayCalendar({
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
+        refreshControl={refreshControl}
       >
         {loading ? (
           <View style={{ gap: SPACING.md }}>

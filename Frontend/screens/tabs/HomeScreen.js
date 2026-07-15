@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, RefreshControl } from "react-native";
 import DayCalendar from "../../components/DayCalendar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import {
@@ -12,12 +12,19 @@ import {
 } from "../../components/ui";
 
 export default function HomeScreen({ navigation }) {
-  const { taches, token, prenom, isReady } = useApp();
+  const { taches, token, prenom, isReady, refreshData } = useApp();
   const { showToast } = useToast();
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (!token) navigation.replace("Authentification");
   }, [token]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshData();
+    setRefreshing(false);
+  };
 
   const prenomCapitalise = prenom
     ? prenom[0].toUpperCase() + prenom.slice(1)
@@ -62,7 +69,18 @@ export default function HomeScreen({ navigation }) {
 
       {/* Calendrier : place les tâches du contexte par heure */}
       <View style={{ flex: 1 }}>
-        <DayCalendar taches={taches} onError={showToast} loading={!isReady} />
+        <DayCalendar
+          taches={taches}
+          onError={showToast}
+          loading={!isReady}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={COLORS.primary}
+            />
+          }
+        />
       </View>
     </View>
   );

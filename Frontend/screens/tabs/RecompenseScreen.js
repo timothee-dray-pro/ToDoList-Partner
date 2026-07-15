@@ -1,9 +1,9 @@
-import { StyleSheet, View, ScrollView } from "react-native";
+import { StyleSheet, View, ScrollView, RefreshControl } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import Recompense from "../../components/Recompense";
 import RecompenseSkeletonRow from "../../components/RecompenseSkeletonRow";
 import { useApp } from "../../context/AppContext";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   COLORS,
   RADIUS,
@@ -26,11 +26,25 @@ function formatNumber(n) {
 }
 
 export default function RecompenseScreen({ navigation }) {
-  const { points, token, rewardPartenaire, havePartenaire, isReady } = useApp();
+  const {
+    points,
+    token,
+    rewardPartenaire,
+    havePartenaire,
+    isReady,
+    refreshData,
+  } = useApp();
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (!token) navigation.replace("Authentification");
   }, [token]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshData();
+    setRefreshing(false);
+  };
 
   return (
     <View style={{ flex: 1 }}>
@@ -62,6 +76,13 @@ export default function RecompenseScreen({ navigation }) {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={COLORS.primary}
+          />
+        }
       >
         {!isReady ? (
           [0, 1, 2].map((i) => <RecompenseSkeletonRow key={i} />)

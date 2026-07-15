@@ -1,4 +1,11 @@
-import { createContext, useContext, useState, useEffect, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+} from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiRequest, ENDPOINTS } from "../services/taskApi";
 
@@ -28,13 +35,16 @@ export function AppProvider({ children }) {
 
   const isLoadingRef = useRef(false);
 
-  useEffect(() => {
-    if (!token) return;
-    if (isLoadingRef.current) return;
+  // showSkeleton=true au chargement initial (déclenche le floutage plein écran).
+  // showSkeleton=false pour le "tirer pour actualiser" (RefreshControl a déjà
+  // son propre indicateur natif — inutile de faire clignoter tout l'écran en plus).
+  const loadData = useCallback(
+    async ({ showSkeleton = true } = {}) => {
+      if (!token) return;
+      if (isLoadingRef.current) return;
 
-    const loadData = async () => {
       isLoadingRef.current = true;
-      setIsReady(false);
+      if (showSkeleton) setIsReady(false);
 
       // On vérifie le token en premier : s'il est invalide/expiré, inutile
       // d'enchaîner les 4 autres appels qui échoueraient de toute façon.
@@ -87,12 +97,20 @@ export function AppProvider({ children }) {
       // Toutes les données sont arrivées : les écrans peuvent enlever leurs skeletons.
       setIsReady(true);
       isLoadingRef.current = false;
-    };
+    },
+    [token],
+  );
 
-    loadData();
-  }, [token]);
+  useEffect(() => {
+    loadData({ showSkeleton: true });
+  }, [token, loadData]);
 
   const updateToken = (newToken) => setToken(newToken);
+
+  // Recharge tout sans repasser par le skeleton plein écran — pensé pour être
+  // appelé depuis un RefreshControl (pull-to-refresh), qui a déjà son propre
+  // indicateur de chargement natif.
+  const refreshData = () => loadData({ showSkeleton: false });
 
   const addTask = async (name, taskPoints, heureDebut, heureFin) => {
     const res = await apiRequest("POST", ENDPOINTS.addTask, token, {
@@ -296,6 +314,7 @@ export function AppProvider({ children }) {
         havePartenaire,
         isReady,
         updateToken,
+        refreshData,
         addTask,
         updateTask,
         updateTaskById,

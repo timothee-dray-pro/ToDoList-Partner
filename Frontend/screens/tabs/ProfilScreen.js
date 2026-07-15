@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, RefreshControl } from "react-native";
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
@@ -38,7 +38,7 @@ function ChampProfil({ emoji, label, value, onEdit, loading = false, style }) {
           <AppText variant="body" style={styles.champLabel}>
             {label}
           </AppText>
-          <Skeleton show={loading} width={150} height={17}>
+          <Skeleton show={loading} width={160} height={17}>
             <AppText variant="caption">{value}</AppText>
           </Skeleton>
         </View>
@@ -80,12 +80,20 @@ export default function ProfilScreen({ navigation }) {
     updateMail,
     updatePassword,
     isReady,
+    refreshData,
   } = useApp();
   const { showToast } = useToast();
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (!token) navigation.replace("Authentification");
   }, [token]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshData();
+    setRefreshing(false);
+  };
 
   const handleChangePartner = async () => {
     const mailSaisi = mailNewPartenaire.trim();
@@ -229,7 +237,7 @@ export default function ProfilScreen({ navigation }) {
             </Skeleton>
             <Skeleton
               show={!isReady}
-              width={200}
+              width={210}
               height={20}
               {...SKELETON_ON_PRIMARY}
             >
@@ -241,7 +249,15 @@ export default function ProfilScreen({ navigation }) {
         </View>
       </View>
 
-      <ScreenBody>
+      <ScreenBody
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={COLORS.primary}
+          />
+        }
+      >
         {/* Mes informations */}
         <View style={styles.section}>
           <AppText variant="label">MES INFORMATIONS</AppText>

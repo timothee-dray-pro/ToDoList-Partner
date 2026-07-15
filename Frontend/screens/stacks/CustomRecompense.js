@@ -1,7 +1,8 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, RefreshControl } from "react-native";
 import Selector from "../../components/Selector";
 import { useEffect, useState } from "react";
 import Recompense from "../../components/Recompense";
+import RecompenseSkeletonRow from "../../components/RecompenseSkeletonRow";
 import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import {
@@ -14,6 +15,7 @@ import {
   TextField,
   ScreenHeader,
   ScreenBody,
+  Skeleton,
 } from "../../components/ui";
 
 const RECOMPENSE_NOM_LONGUEUR_MAX = 30;
@@ -24,7 +26,16 @@ const EMOJIS_PROPOSES = ["🎬", "🍕", "🎲", "🧖‍♀️", "✈️", "�
 const POINTS_PROPOSES = [50, 100, 200, 300, 500];
 
 export default function CustomRecompensesScreen({ navigation }) {
-  const { token, prenomPartenaire, reward, addReward, editReward } = useApp();
+  const {
+    token,
+    prenomPartenaire,
+    reward,
+    addReward,
+    editReward,
+    isReady,
+    refreshData,
+  } = useApp();
+  const [refreshing, setRefreshing] = useState(false);
   const { showToast } = useToast();
 
   const [edit, setEdit] = useState(false);
@@ -39,6 +50,12 @@ export default function CustomRecompensesScreen({ navigation }) {
   useEffect(() => {
     if (!token) navigation.replace("Authentification");
   }, [token]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshData();
+    setRefreshing(false);
+  };
 
   const resetForm = () => {
     setNewName("");
@@ -108,9 +125,18 @@ export default function CustomRecompensesScreen({ navigation }) {
         title="Mes récompenses"
         subtitle={`Définies pour ${prenomPartenaire}`}
         onBack={() => navigation.goBack()}
+        loading={!isReady}
       />
 
-      <ScreenBody>
+      <ScreenBody
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={COLORS.primary}
+          />
+        }
+      >
         {/* Formulaire d'ajout / de modification */}
         <View style={styles.section}>
           <AppText variant="label">
@@ -159,26 +185,30 @@ export default function CustomRecompensesScreen({ navigation }) {
         <View style={styles.section}>
           <View style={styles.listHeader}>
             <AppText variant="label">LISTE ACTUELLE</AppText>
-            <Badge tone="neutral">{reward.length}</Badge>
+            <Skeleton show={!isReady} width={24} height={20} radius="round">
+              <Badge tone="neutral">{reward.length}</Badge>
+            </Skeleton>
           </View>
 
-          {reward.map((r) => (
-            <Recompense
-              key={r.id}
-              emoji={r.emoji}
-              id={r.id}
-              title={r.name}
-              point={r.points}
-              custom={true}
-              edit={{
-                setEmoji,
-                setPointRecompense,
-                setEdit,
-                setName: setNewName,
-                setId: setIdToUpdate,
-              }}
-            />
-          ))}
+          {!isReady
+            ? [0, 1, 2].map((i) => <RecompenseSkeletonRow key={i} />)
+            : reward.map((r) => (
+                <Recompense
+                  key={r.id}
+                  emoji={r.emoji}
+                  id={r.id}
+                  title={r.name}
+                  point={r.points}
+                  custom={true}
+                  edit={{
+                    setEmoji,
+                    setPointRecompense,
+                    setEdit,
+                    setName: setNewName,
+                    setId: setIdToUpdate,
+                  }}
+                />
+              ))}
         </View>
       </ScreenBody>
     </View>
